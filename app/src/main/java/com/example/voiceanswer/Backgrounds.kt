@@ -193,7 +193,6 @@ class SeasonDrawable(private val kind: String) : Drawable() {
 
         when (kind) {
             "newyear" -> {
-                stars(canvas, w, h)
                 fir(canvas, w * 0.06f, h * 1.0f, w * 0.40f, h * 0.30f, 1)
                 fir(canvas, w * 0.94f, h * 1.0f, w * 0.34f, h * 0.25f, 2)
                 fallingSnow(canvas, w, h)
