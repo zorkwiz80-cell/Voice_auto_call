@@ -15,6 +15,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.ColorFilter
 import android.graphics.drawable.Drawable
+import android.os.SystemClock
 import android.net.Uri
 import java.io.File
 import java.util.Random
@@ -133,6 +134,39 @@ class SeasonDrawable(private val kind: String) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
     private val path = Path()
+    private var tickScheduled = false
+    private val tick = Runnable {
+        tickScheduled = false
+        invalidateSelf()
+    }
+    private val t0 = SystemClock.uptimeMillis()
+
+    override fun setVisible(visible: Boolean, restart: Boolean): Boolean {
+        if (!visible) {
+            unscheduleSelf(tick)
+            tickScheduled = false
+        }
+        return super.setVisible(visible, restart)
+    }
+
+    /** Лёгкий медленный снегопад: снежинки плавно опускаются и слегка покачиваются. */
+    private fun fallingSnow(canvas: Canvas, w: Float, h: Float) {
+        val t = (SystemClock.uptimeMillis() - t0) / 1000f
+        val rnd = Random(5)
+        paint.style = Paint.Style.FILL
+        for (i in 0 until 55) {
+            val x0 = rnd.nextFloat() * w
+            val y0 = rnd.nextFloat() * h
+            val r = w * (0.003f + rnd.nextFloat() * 0.005f)
+            val speed = h * (0.03f + rnd.nextFloat() * 0.05f)
+            val sway = w * (0.01f + rnd.nextFloat() * 0.02f)
+            val ph = rnd.nextFloat() * 6.28f
+            val y = (y0 + t * speed) % (h + r * 4f) - r * 2f
+            val x = x0 + sin(t * 0.8f + ph) * sway
+            paint.color = Color.argb(110 + (r / w * 18000f).toInt().coerceAtMost(100), 255, 255, 255)
+            canvas.drawCircle(x, y, r, paint)
+        }
+    }
 
     override fun draw(canvas: Canvas) {
         val b = bounds
@@ -160,11 +194,15 @@ class SeasonDrawable(private val kind: String) : Drawable() {
         when (kind) {
             "newyear" -> {
                 stars(canvas, w, h)
-                snow(canvas, w, h, 90)
                 fir(canvas, w * 0.06f, h * 1.0f, w * 0.40f, h * 0.30f, 1)
                 fir(canvas, w * 0.94f, h * 1.0f, w * 0.34f, h * 0.25f, 2)
                 garland(canvas, w, h)
                 garland(canvas, w, h, 0.045f)
+                fallingSnow(canvas, w, h)
+                if (!tickScheduled) {
+                    tickScheduled = true
+                    scheduleSelf(tick, SystemClock.uptimeMillis() + 40)
+                }
             }
             "winter" -> {
                 snow(canvas, w, h, 110)
@@ -248,8 +286,6 @@ class SeasonDrawable(private val kind: String) : Drawable() {
                 val span = half * ((fy - yTop) / tierH)
                 val fx = bx + (rnd.nextFloat() * 2f - 1f) * span * 0.8f
                 val c = balls[rnd.nextInt(balls.size)]
-                paint.color = Color.argb(70, Color.red(c), Color.green(c), Color.blue(c))
-                canvas.drawCircle(fx, fy, tw * 0.05f, paint)
                 paint.color = c
                 canvas.drawCircle(fx, fy, tw * 0.024f, paint)
             }
@@ -293,8 +329,6 @@ class SeasonDrawable(private val kind: String) : Drawable() {
             val cx = (x0 + x1) / 2f
             val cy = (h * 0.012f + h * offset) + sag
             val c = colors[i % colors.size]
-            paint.color = Color.argb(60, Color.red(c), Color.green(c), Color.blue(c))
-            canvas.drawCircle(cx, cy + w * 0.012f, w * 0.03f, paint)
             paint.color = c
             canvas.drawCircle(cx, cy + w * 0.012f, w * 0.014f, paint)
         }
