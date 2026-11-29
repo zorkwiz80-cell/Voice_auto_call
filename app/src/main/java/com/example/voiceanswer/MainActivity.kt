@@ -371,6 +371,11 @@ class MainActivity : BaseActivity() {
         list.divider = null
         list.dividerHeight = 0
         list.selector = ColorDrawable(Color.TRANSPARENT)
+        // без этого на цветных/картиночных темах при прокрутке текст двоится (кэш строк рисуется на «чужом» фоне)
+        list.cacheColorHint = Color.TRANSPARENT
+        list.isScrollingCacheEnabled = false
+        list.isDrawingCacheEnabled = false
+        list.setBackgroundColor(Color.TRANSPARENT)
         list.isVerticalScrollBarEnabled = false
         list.adapter = logAdapter
         holder.addView(list, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
@@ -412,6 +417,11 @@ class MainActivity : BaseActivity() {
         list.divider = null
         list.dividerHeight = 0
         list.selector = ColorDrawable(Color.TRANSPARENT)
+        // без этого на цветных/картиночных темах при прокрутке текст двоится (кэш строк рисуется на «чужом» фоне)
+        list.cacheColorHint = Color.TRANSPARENT
+        list.isScrollingCacheEnabled = false
+        list.isDrawingCacheEnabled = false
+        list.setBackgroundColor(Color.TRANSPARENT)
         list.isVerticalScrollBarEnabled = false
         list.adapter = contactAdapter
         holder.addView(list, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
