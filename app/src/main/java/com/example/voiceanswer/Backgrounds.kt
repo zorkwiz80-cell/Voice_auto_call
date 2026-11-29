@@ -196,8 +196,6 @@ class SeasonDrawable(private val kind: String) : Drawable() {
                 stars(canvas, w, h)
                 fir(canvas, w * 0.06f, h * 1.0f, w * 0.40f, h * 0.30f, 1)
                 fir(canvas, w * 0.94f, h * 1.0f, w * 0.34f, h * 0.25f, 2)
-                garland(canvas, w, h)
-                garland(canvas, w, h, 0.045f)
                 fallingSnow(canvas, w, h)
                 if (!tickScheduled) {
                     tickScheduled = true
