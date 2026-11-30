@@ -10,6 +10,7 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.Shader
@@ -168,8 +169,48 @@ class SeasonDrawable(private val kind: String) : Drawable() {
         }
     }
 
+    private var cache: Bitmap? = null
+
+    /** Новогодняя тема: неподвижный фон рисуется один раз в картинку, на каждом кадре — только снег. */
     override fun draw(canvas: Canvas) {
+        if (kind != "newyear") {
+            drawScene(canvas)
+            return
+        }
         val b = bounds
+        val w = b.width()
+        val h = b.height()
+        if (w <= 0 || h <= 0) return
+        var bmp = cache
+        if (bmp == null || bmp.width != w || bmp.height != h) {
+            bmp?.recycle()
+            bmp = try {
+                Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            } catch (e: OutOfMemoryError) {
+                null
+            }
+            cache = bmp
+            if (bmp != null) {
+                drawScene(Canvas(bmp), Rect(0, 0, w, h))
+            }
+        }
+        if (bmp == null) {
+            drawScene(canvas)
+            return
+        }
+        canvas.save()
+        canvas.clipRect(b)
+        canvas.translate(b.left.toFloat(), b.top.toFloat())
+        canvas.drawBitmap(bmp, 0f, 0f, null)
+        fallingSnow(canvas, w.toFloat(), h.toFloat())
+        canvas.restore()
+        if (!tickScheduled) {
+            tickScheduled = true
+            scheduleSelf(tick, SystemClock.uptimeMillis() + 50)
+        }
+    }
+
+    private fun drawScene(canvas: Canvas, b: Rect = bounds) {
         val w = b.width().toFloat()
         val h = b.height().toFloat()
         if (w <= 0f || h <= 0f) return
@@ -195,11 +236,6 @@ class SeasonDrawable(private val kind: String) : Drawable() {
             "newyear" -> {
                 fir(canvas, w * 0.06f, h * 1.0f, w * 0.40f, h * 0.30f, 1)
                 fir(canvas, w * 0.94f, h * 1.0f, w * 0.34f, h * 0.25f, 2)
-                fallingSnow(canvas, w, h)
-                if (!tickScheduled) {
-                    tickScheduled = true
-                    scheduleSelf(tick, SystemClock.uptimeMillis() + 40)
-                }
             }
             "winter" -> {
                 snow(canvas, w, h, 110)
