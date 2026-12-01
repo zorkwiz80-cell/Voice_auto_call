@@ -62,9 +62,26 @@ object Backgrounds {
         return bmp
     }
 
+    private var nyBmp: Bitmap? = null
+
+    /** Верхняя кромка новогодней темы: еловые лапы, гирлянды и звезда (картинка с прозрачным фоном). */
+    private fun nyTop(c: Context): Bitmap? {
+        nyBmp?.let { return it }
+        return try {
+            val o = BitmapFactory.Options()
+            o.inScaled = false
+            BitmapFactory.decodeResource(c.applicationContext.resources, R.drawable.ny_top, o).also { nyBmp = it }
+        } catch (e: Exception) {
+            null
+        } catch (e: OutOfMemoryError) {
+            null
+        }
+    }
+
     /** Рисунок фона для темы; null — без темы (или своя картинка ещё не выбрана). */
     fun drawable(c: Context, id: String): Drawable? = when (id) {
-        "newyear", "winter", "summer", "spring", "autumn" -> SeasonDrawable(id)
+        "newyear" -> SeasonDrawable(id, nyTop(c))
+        "winter", "summer", "spring", "autumn" -> SeasonDrawable(id)
         "custom" -> loadCustom(c)?.let { CustomDrawable(it) }
         else -> null
     }
@@ -131,7 +148,7 @@ class CustomDrawable(private val bmp: Bitmap) : Drawable() {
 }
 
 /** Сезонные фоны, нарисованные кодом: градиент и узор (снежинки, листья, лепестки, солнце, гирлянда). */
-class SeasonDrawable(private val kind: String) : Drawable() {
+class SeasonDrawable(private val kind: String, private val topBand: Bitmap? = null) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
     private val path = Path()
@@ -191,7 +208,14 @@ class SeasonDrawable(private val kind: String) : Drawable() {
             }
             cache = bmp
             if (bmp != null) {
-                drawScene(Canvas(bmp), Rect(0, 0, w, h))
+                val c = Canvas(bmp)
+                drawScene(c, Rect(0, 0, w, h))
+                val band = topBand
+                if (band != null) {
+                    // верхняя кромка по всей ширине, пропорции сохраняются
+                    val bh = (w.toFloat() * band.height / band.width).toInt()
+                    c.drawBitmap(band, Rect(0, 0, band.width, band.height), Rect(0, 0, w, bh), Paint(Paint.FILTER_BITMAP_FLAG))
+                }
             }
         }
         if (bmp == null) {
