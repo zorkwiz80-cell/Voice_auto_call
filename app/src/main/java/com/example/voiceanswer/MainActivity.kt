@@ -294,7 +294,6 @@ class MainActivity : BaseActivity() {
         top.orientation = LinearLayout.HORIZONTAL
         top.gravity = Gravity.END or Gravity.CENTER_VERTICAL
         if (withSearch) top.addView(iconButton(R.drawable.ic_search) { toggleSearch() })
-        top.addView(iconButton(R.drawable.ic_mic) { startVoiceCall() })
         top.addView(iconButton(R.drawable.ic_settings) { startActivity(Intent(a, SettingsActivity::class.java)) })
         h.addView(top, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, Ui.dp(a, 8), Ui.dp(a, 10), 0))
         val t = Ui.light(a, title, 38f, Theme.text)
@@ -451,6 +450,25 @@ class MainActivity : BaseActivity() {
         return box
     }
 
+    /** Кнопка микрофона между «Недавние» и «Контакты»: назвать имя или номер — и приложение позвонит. */
+    private fun micItem(): View {
+        val a = this
+        val box = LinearLayout(a)
+        box.orientation = LinearLayout.VERTICAL
+        box.gravity = Gravity.CENTER_HORIZONTAL
+        box.setPadding(0, Ui.dp(a, 6), 0, Ui.dp(a, 8))
+        val circle = FrameLayout(a)
+        val icon = Ui.icon(a, R.drawable.ic_mic, Color.WHITE)
+        circle.addView(icon, FrameLayout.LayoutParams(Ui.dp(a, 26), Ui.dp(a, 26), Gravity.CENTER))
+        onAccent { circle.background = Ui.accentFill(Ui.dpf(a, 24f)) }
+        box.addView(circle, Ui.lp(Ui.dp(a, 52), Ui.dp(a, 38)))
+        val t = Ui.text(a, "Голос", 12f, Theme.sub)
+        box.addView(t, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, Ui.dp(a, 2), 0, 0))
+        box.isClickable = true
+        box.setOnClickListener { startVoiceCall() }
+        return box
+    }
+
     private fun buildNav(): View {
         val a = this
         val wrap = LinearLayout(a)
@@ -465,6 +483,7 @@ class MainActivity : BaseActivity() {
             navIconRecents = c
             navTextRecents = t
         }, Ui.lp(0, Ui.WRAP, 1f))
+        nav.addView(micItem(), Ui.lp(0, Ui.WRAP, 1f))
         nav.addView(navItem(R.drawable.ic_person, "Контакты", { showPage(1) }) { c, t ->
             navIconContacts = c
             navTextContacts = t
@@ -986,7 +1005,7 @@ class MainActivity : BaseActivity() {
         box.background = Ui.rounded(Theme.card, Ui.dpf(a, 26f))
         val title = Ui.text(a, "Слушаю…", 22f, Theme.text, true)
         box.addView(title)
-        val hint = Ui.text(a, "Скажите: «Позвони Маме» или имя из телефонной книги", 15f, Theme.sub)
+        val hint = Ui.text(a, "Назовите имя из контактов («Позвони Маме») или номер цифрами", 15f, Theme.sub)
         hint.gravity = Gravity.CENTER
         box.addView(hint, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, Ui.dp(a, 6), 0, 0))
         val heard = Ui.text(a, "", 18f, Theme.text)
@@ -1026,6 +1045,16 @@ class MainActivity : BaseActivity() {
     }
 
     private fun resolveVoiceCall(phrases: List<String>, d: android.app.Dialog) {
+        // сказали номер телефона — звоним ему сразу
+        for (p in phrases) {
+            val num = Logic.parseNumber(p)
+            if (num != null) {
+                d.dismiss()
+                Toast.makeText(this, "Звоню: " + Calls.formatNumber(num), Toast.LENGTH_SHORT).show()
+                placeCall(num)
+                return
+            }
+        }
         val names = contacts.map { it.name }
         var query = ""
         var found: List<Int> = emptyList()

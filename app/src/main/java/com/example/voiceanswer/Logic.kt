@@ -150,6 +150,29 @@ object Logic {
     private val FILLER = setOf("по", "имени", "абоненту", "контакту", "в", "на", "мне", "пожалуйста", "и", "позвони")
 
     /** Из фразы «позвони маме» достаёт «маме». null — это не команда звонка. */
+    private val DIGIT_WORDS = mapOf(
+        "ноль" to '0', "нуль" to '0', "один" to '1', "одна" to '1', "два" to '2', "две" to '2', "три" to '3',
+        "четыре" to '4', "пять" to '5', "шесть" to '6', "семь" to '7', "восемь" to '8', "девять" to '9'
+    )
+
+    /** Номер телефона, сказанный голосом: цифрами («8 900 123 45 67») или словами («восемь девять ноль ноль…»). */
+    fun parseNumber(phrase: String): String? {
+        val sb = StringBuilder()
+        val plus = normalize(phrase).split(' ').any { it == "плюс" }
+        for (w in normalize(phrase).split(' ')) {
+            if (w.isEmpty()) continue
+            val word = DIGIT_WORDS[w]
+            if (word != null) {
+                sb.append(word)
+            } else if (w.all { it.isDigit() }) {
+                sb.append(w)
+            }
+        }
+        val digits = sb.toString()
+        if (digits.length < 5) return null
+        return (if (plus) "+" else "") + digits
+    }
+
     fun parseCall(phrase: String): String? {
         val words = normalize(phrase).split(' ').filter { it.isNotEmpty() }
         val i = words.indexOfFirst { it in CALL_WORDS }

@@ -159,12 +159,11 @@ class SettingsActivity : BaseActivity() {
         buildVoice(col)
         buildRinging(col)
         buildWords(col)
-        buildRecording(col)
         buildTest(col)
         buildLook(col)
         buildHelp(col)
 
-        val about = Ui.text(a, "Голосовой телефон 1.0\n© 2026 Liga_Z · Лицензия MIT", 13f, Theme.sub)
+        val about = Ui.text(a, "Голосовой телефон 1.1\n© 2026 Liga_Z · Лицензия MIT", 13f, Theme.sub)
         about.gravity = Gravity.CENTER
         col.addView(about, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, Ui.dp(a, 20), 0, 0))
 
@@ -329,29 +328,6 @@ class SettingsActivity : BaseActivity() {
         row.addView(input, Ui.lp(0, Ui.WRAP, 1f))
         row.addView(pill("Добавить") { add() }, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), Ui.dp(a, 8), 0, 0, 0))
         parent.addView(row, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, Ui.dp(a, 10), 0, 0))
-    }
-
-    private fun buildRecording(col: LinearLayout) {
-        val a = this
-        val c = card(
-            col, "Запись разговоров",
-            "В этом приложении записи разговоров нет. Запись ведёт стандартное приложение «Телефон» вашего производителя (Google, Samsung, Xiaomi и др.) — включите там автоматическую запись звонков."
-        )
-        c.addView(
-            Ui.text(a, "Android не позволяет другому приложению включать системную запись. Стандартное приложение работает со звонками, только пока оно выбрано основным для звонков: выберите его в списке приложений по умолчанию (в разделе «Приложение для звонков»).", 13f, Theme.sub),
-            Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, Ui.dp(a, 4), 0, 0)
-        )
-        c.addView(pill("Открыть приложения по умолчанию") {
-            try {
-                startActivity(Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
-            } catch (e: Exception) {
-                try {
-                    startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
-                } catch (_: Exception) {
-                    Toast.makeText(a, "Не удалось открыть настройки", Toast.LENGTH_LONG).show()
-                }
-            }
-        }, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, Ui.dp(a, 14), 0, 0))
     }
 
     private fun buildTest(col: LinearLayout) {
