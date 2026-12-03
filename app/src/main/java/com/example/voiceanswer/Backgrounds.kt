@@ -477,12 +477,15 @@ class SeasonDrawable(private val kind: String, private val topBand: Bitmap? = nu
         }
     }
 
+    /** Наряженная ёлка: разноцветные гирлянды, шарики и золотая звезда на макушке. */
     private fun fir(canvas: Canvas, bx: Float, by: Float, tw: Float, th: Float, seed: Int) {
         val tiers = 4
+        val rnd = Random(seed.toLong())
         paint.style = Paint.Style.FILL
         paint.color = 0xFF5B3A1E.toInt()
         canvas.drawRect(bx - tw * 0.04f, by - th * 0.06f, bx + tw * 0.04f, by, paint)
         val green = intArrayOf(0xFF0E5A34.toInt(), 0xFF13703F.toInt(), 0xFF198A4C.toInt(), 0xFF1FA35A.toInt())
+        val lamp = intArrayOf(0xFFFF3B47.toInt(), 0xFFFFD60A.toInt(), 0xFF2ECC71.toInt(), 0xFF3D9BFF.toInt(), 0xFFFF7AD9.toInt())
         val tierH = th * 0.30f
         for (t in 0 until tiers) {
             val yBottom = by - th * 0.05f - t * th * 0.21f
@@ -496,6 +499,72 @@ class SeasonDrawable(private val kind: String, private val topBand: Bitmap? = nu
             path.close()
             canvas.drawPath(path, paint)
         }
+        // гирлянды: провисающие нити с лампочками на каждом ярусе
+        for (t in 0 until tiers) {
+            val yBottom = by - th * 0.05f - t * th * 0.21f
+            val yTop = yBottom - tierH
+            val half = tw * 0.5f * (1f - t * 0.2f)
+            val yy = yTop + tierH * 0.62f
+            val span = half * 0.62f
+            val sag = tierH * 0.16f
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = tw * 0.008f
+            paint.color = 0xFF1E2A1E.toInt()
+            path.reset()
+            path.moveTo(bx - span, yy)
+            path.quadTo(bx, yy + sag * 2f, bx + span, yy)
+            canvas.drawPath(path, paint)
+            paint.style = Paint.Style.FILL
+            val n = 6
+            for (q in 0..n) {
+                val u = q / n.toFloat()
+                val x = (1 - u) * (1 - u) * (bx - span) + 2 * u * (1 - u) * bx + u * u * (bx + span)
+                val y = (1 - u) * (1 - u) * yy + 2 * u * (1 - u) * (yy + sag * 2f) + u * u * yy
+                paint.color = lamp[(q + t) % lamp.size]
+                canvas.drawCircle(x, y + tw * 0.012f, tw * 0.016f, paint)
+            }
+        }
+        // шарики с бликом
+        val ballCols = intArrayOf(0xFFE53935.toInt(), 0xFFFFC107.toInt(), 0xFF1E88E5.toInt(), 0xFFD81B60.toInt(), 0xFFF5F5F5.toInt())
+        for (t in 0 until tiers) {
+            val yBottom = by - th * 0.05f - t * th * 0.21f
+            val yTop = yBottom - tierH
+            val half = tw * 0.5f * (1f - t * 0.2f)
+            for (q in 0 until 3) {
+                val fy = yTop + tierH * (0.32f + rnd.nextFloat() * 0.6f)
+                val span = half * ((fy - yTop) / tierH) * 0.85f
+                val fx = bx + (rnd.nextFloat() * 2f - 1f) * span
+                val r = tw * 0.028f
+                paint.color = ballCols[rnd.nextInt(ballCols.size)]
+                canvas.drawCircle(fx, fy, r, paint)
+                paint.color = 0xAAFFFFFF.toInt()
+                canvas.drawCircle(fx - r * 0.35f, fy - r * 0.35f, r * 0.3f, paint)
+            }
+        }
+        // звезда на макушке
+        val topY = by - th * 0.05f - (tiers - 1) * th * 0.21f - tierH
+        val r = tw * 0.085f
+        val cy = topY + r * 0.2f
+        paint.color = 0xFFE8A91F.toInt()
+        starPath(bx, cy, r, r * 0.42f)
+        canvas.drawPath(path, paint)
+        paint.color = 0xFFFFD54F.toInt()
+        starPath(bx, cy, r * 0.82f, r * 0.34f)
+        canvas.drawPath(path, paint)
+        paint.color = 0xCCFFF3B0.toInt()
+        canvas.drawCircle(bx - r * 0.12f, cy - r * 0.18f, r * 0.14f, paint)
+    }
+
+    private fun starPath(cx: Float, cy: Float, outer: Float, inner: Float) {
+        path.reset()
+        for (i in 0 until 10) {
+            val an = Math.PI.toFloat() / 5f * i - Math.PI.toFloat() / 2f
+            val rr = if (i % 2 == 0) outer else inner
+            val x = cx + cos(an) * rr
+            val y = cy + sin(an) * rr
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        path.close()
     }
 
     // ------------------------------------------------------------------ движение
