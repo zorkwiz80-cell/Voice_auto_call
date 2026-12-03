@@ -81,10 +81,36 @@ object Backgrounds {
         }
     }
 
+    private var artKind: String? = null
+    private var artBmp: Bitmap? = null
+
+    /** Готовая картина сезона (зима, лето, весна, осень); null — тогда фон рисуется кодом. */
+    private fun seasonArt(c: Context, id: String): Bitmap? {
+        if (artKind == id && artBmp != null) return artBmp
+        val res = when (id) {
+            "winter" -> R.drawable.bg_winter
+            "summer" -> R.drawable.bg_summer
+            "spring" -> R.drawable.bg_spring
+            else -> R.drawable.bg_autumn
+        }
+        return try {
+            val o = BitmapFactory.Options()
+            o.inScaled = false
+            val b = BitmapFactory.decodeResource(c.applicationContext.resources, res, o)
+            artBmp = b
+            artKind = id
+            b
+        } catch (e: Exception) {
+            null
+        } catch (e: OutOfMemoryError) {
+            null
+        }
+    }
+
     /** Рисунок фона для темы; null — без темы (или своя картинка ещё не выбрана). */
     fun drawable(c: Context, id: String): Drawable? = when (id) {
         "newyear" -> SeasonDrawable(id, nyTop(c))
-        "winter", "summer", "spring", "autumn" -> SeasonDrawable(id)
+        "winter", "summer", "spring", "autumn" -> SeasonDrawable(id, null, seasonArt(c, id))
         "custom" -> loadCustom(c)?.let { CustomDrawable(it) }
         else -> null
     }
@@ -154,7 +180,7 @@ class CustomDrawable(private val bmp: Bitmap) : Drawable() {
  * Сезонные фоны, нарисованные кодом. Неподвижная часть (небо, холмы, деревья) рисуется один раз
  * в картинку, на каждом кадре добавляется только движение: снег, облака, лепестки, листья, бабочки.
  */
-class SeasonDrawable(private val kind: String, private val topBand: Bitmap? = null) : Drawable() {
+class SeasonDrawable(private val kind: String, private val topBand: Bitmap? = null, private val art: Bitmap? = null) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
     private val path = Path()
@@ -224,6 +250,15 @@ class SeasonDrawable(private val kind: String, private val topBand: Bitmap? = nu
         canvas.save()
         canvas.clipRect(b)
         canvas.translate(b.left.toFloat(), b.top.toFloat())
+        val pic = art
+        if (pic != null && kind != "newyear") {
+            val sc = max(w / pic.width, h / pic.height)
+            val dx = (w - pic.width * sc) / 2f
+            val dy = (h - pic.height * sc) / 2f
+            canvas.drawBitmap(pic, null, RectF(dx, dy, dx + pic.width * sc, dy + pic.height * sc), Paint(Paint.FILTER_BITMAP_FLAG))
+            canvas.restore()
+            return
+        }
         when (kind) {
             "newyear" -> {
                 sky(canvas, w, h, intArrayOf(0xFF0A1236.toInt(), 0xFF5A0F2E.toInt()), floatArrayOf(0f, 1f))
@@ -465,23 +500,109 @@ class SeasonDrawable(private val kind: String, private val topBand: Bitmap? = nu
 
     // ------------------------------------------------------------------ движение
 
+    /** Перевод координат картины (1080×2400) в координаты экрана при масштабе «заполнить». */
+    private var artScale = 1f
+    private var artDx = 0f
+    private var artDy = 0f
+
+    private fun ax(u: Float) = artDx + u * artScale
+    private fun ay(v: Float) = artDy + v * artScale
+
     private fun drawDynamic(canvas: Canvas, w: Float, h: Float, t: Float) {
+        val pic = art
+        if (pic != null && kind != "newyear") {
+            artScale = max(w / pic.width, h / pic.height)
+            artDx = (w - pic.width * artScale) / 2f
+            artDy = (h - pic.height * artScale) / 2f
+        }
+        val hasArt = pic != null
         when (kind) {
             "newyear" -> flakes(canvas, w, h, t, 55, 5, 0.003f, 0.008f, 0.03f, 0.08f, 0.01f, 0.03f, 1f)
             "winter" -> {
                 twinkle(canvas, w, h, t)
+                if (hasArt) cabinLife(canvas, t)
                 flakes(canvas, w, h, t, 70, 5, 0.002f, 0.005f, 0.03f, 0.06f, 0.01f, 0.03f, 0.75f)
                 flakes(canvas, w, h, t, 40, 8, 0.005f, 0.011f, 0.06f, 0.12f, 0.015f, 0.04f, 1f)
             }
             "summer" -> {
-                clouds(canvas, w, h, t, 5, 0xEEFFFFFF.toInt(), 0.012f)
-                butterflies(canvas, w, h, t)
+                clouds(canvas, w, h, t, 5, 0xCCFFFFFF.toInt(), 0.012f)
+                if (hasArt) lakeGlints(canvas, t)
+                butterflies(canvas, w, h, t, if (hasArt) 0.70f else 0.52f)
+                drift(canvas, w, h, t)
             }
             "spring" -> {
-                clouds(canvas, w, h, t, 3, 0xDDFFFFFF.toInt(), 0.008f)
-                falling(canvas, w, h, t, 42, 7, intArrayOf(0xFFFFFFFF.toInt(), 0xFFFFC1D9.toInt(), 0xFFFF8FB8.toInt()), 0.012f, 0.045f, 0.09f, 0.03f, 90f)
+                clouds(canvas, w, h, t, 3, 0xBBFFFFFF.toInt(), 0.008f)
+                butterflies(canvas, w, h, t, if (hasArt) 0.68f else 0.52f)
+                falling(canvas, w, h, t, 46, 7, intArrayOf(0xFFFFFFFF.toInt(), 0xFFFFC1D9.toInt(), 0xFFFF8FB8.toInt()), 0.012f, 0.045f, 0.09f, 0.03f, 90f, false)
             }
-            else -> falling(canvas, w, h, t, 30, 9, intArrayOf(0xFFFF7A1A.toInt(), 0xFFD7263D.toInt(), 0xFFFFC53D.toInt(), 0xFF8B4513.toInt()), 0.024f, 0.05f, 0.10f, 0.05f, 120f)
+            else -> {
+                if (hasArt) fog(canvas, w, h, t)
+                falling(canvas, w, h, t, 34, 9, intArrayOf(0xFFFF7A1A.toInt(), 0xFFD7263D.toInt(), 0xFFFFC53D.toInt(), 0xFF8B4513.toInt()), 0.024f, 0.05f, 0.10f, 0.05f, 120f, true)
+            }
+        }
+    }
+
+    /** Зима: дым из трубы домика и мерцающий свет в окнах. */
+    private fun cabinLife(canvas: Canvas, t: Float) {
+        paint.style = Paint.Style.FILL
+        val fl = 0.75f + 0.25f * sin(t * 3.1f) * sin(t * 1.7f + 1f)
+        for (wx in floatArrayOf(290f, 386f)) {
+            paint.color = Color.argb((60 * fl).toInt(), 255, 190, 90)
+            canvas.drawCircle(ax(wx), ay(1766f), 70f * artScale, paint)
+        }
+        for (i in 0 until 9) {
+            val ph = (t * 0.22f + i / 9f) % 1f
+            val x = ax(394f) + sin(t * 0.6f + i) * 14f * artScale + ph * 60f * artScale
+            val y = ay(1612f) - ph * 230f * artScale
+            val r = (7f + ph * 30f) * artScale
+            paint.color = Color.argb(((1f - ph) * 70f).toInt(), 235, 240, 250)
+            canvas.drawCircle(x, y, r, paint)
+        }
+    }
+
+    /** Лето: блики солнца на воде озера. */
+    private fun lakeGlints(canvas: Canvas, t: Float) {
+        val rnd = Random(14)
+        paint.style = Paint.Style.FILL
+        for (i in 0 until 26) {
+            val x = ax(560f + rnd.nextFloat() * 420f)
+            val y = ay(1445f + rnd.nextFloat() * 160f)
+            val ph = rnd.nextFloat() * 6.28f
+            val a = (110 + 140 * sin(t * (1.5f + rnd.nextFloat()) + ph)).toInt().coerceIn(0, 255)
+            paint.color = Color.argb(a, 255, 252, 225)
+            rect.set(x - 16f * artScale, y - 2f * artScale, x + 16f * artScale, y + 2f * artScale)
+            canvas.drawOval(rect, paint)
+        }
+    }
+
+    /** Лето: пушинки одуванчиков медленно летят над лугом. */
+    private fun drift(canvas: Canvas, w: Float, h: Float, t: Float) {
+        val rnd = Random(61)
+        paint.style = Paint.Style.FILL
+        for (i in 0 until 16) {
+            val x0 = rnd.nextFloat() * w
+            val y0 = h * (0.6f + rnd.nextFloat() * 0.35f)
+            val sp = w * (0.015f + rnd.nextFloat() * 0.02f)
+            val x = (x0 + t * sp) % (w + 40f) - 20f
+            val y = y0 + sin(t * 0.7f + i) * h * 0.02f - (t * h * 0.004f) % (h * 0.1f)
+            paint.color = Color.argb(150, 255, 255, 255)
+            canvas.drawCircle(x, y, w * 0.0035f, paint)
+        }
+    }
+
+    /** Осень: лёгкий туман медленно плывёт над лесом. */
+    private fun fog(canvas: Canvas, w: Float, h: Float, t: Float) {
+        paint.style = Paint.Style.FILL
+        for (i in 0 until 4) {
+            val span = w * 1.8f
+            val x = (t * w * (0.012f + 0.006f * i) + i * span / 4f) % span - w * 0.45f
+            val y = ay(1420f + i * 70f)
+            paint.color = Color.argb(26, 255, 214, 170)
+            rect.set(x - w * 0.5f, y - h * 0.018f, x + w * 0.5f, y + h * 0.018f)
+            canvas.drawOval(rect, paint)
+            rect.set(x - w * 0.3f, y - h * 0.03f, x + w * 0.3f, y + h * 0.03f)
+            paint.color = Color.argb(16, 255, 214, 170)
+            canvas.drawOval(rect, paint)
         }
     }
 
@@ -544,11 +665,11 @@ class SeasonDrawable(private val kind: String, private val topBand: Bitmap? = nu
         }
     }
 
-    private fun butterflies(canvas: Canvas, w: Float, h: Float, t: Float) {
+    private fun butterflies(canvas: Canvas, w: Float, h: Float, t: Float, yBase: Float) {
         val cols = intArrayOf(0xFFFF8A3D.toInt(), 0xFFFFE14D.toInt(), 0xFFFF6B9D.toInt())
         for (i in 0 until 3) {
             val x = w * (0.22f + 0.28f * i) + sin(t * 0.35f + i * 2f) * w * 0.12f
-            val y = h * (0.52f + 0.07f * i) + sin(t * 0.9f + i * 2.3f) * h * 0.025f
+            val y = h * (yBase + 0.06f * i) + sin(t * 0.9f + i * 2.3f) * h * 0.025f
             val flap = 0.25f + 0.75f * abs(sin(t * 9f + i))
             val s = w * 0.022f
             paint.style = Paint.Style.FILL
@@ -566,7 +687,7 @@ class SeasonDrawable(private val kind: String, private val topBand: Bitmap? = nu
     /** Падающие лепестки или листья: покачиваются, вращаются, слегка сносятся ветром. */
     private fun falling(
         canvas: Canvas, w: Float, h: Float, t: Float, count: Int, seed: Int, colors: IntArray,
-        size: Float, spMin: Float, spMax: Float, wind: Float, spin: Float
+        size: Float, spMin: Float, spMax: Float, wind: Float, spin: Float, leaf: Boolean = false
     ) {
         val rnd = Random(seed.toLong())
         paint.style = Paint.Style.FILL
@@ -583,8 +704,21 @@ class SeasonDrawable(private val kind: String, private val topBand: Bitmap? = nu
             paint.color = Color.argb(215, Color.red(c), Color.green(c), Color.blue(c))
             canvas.save()
             canvas.rotate(ph * 57f + t * spin * (if (i % 2 == 0) 1f else -1f), x, y)
-            rect.set(x - s, y - s * 0.55f, x + s, y + s * 0.55f)
-            canvas.drawOval(rect, paint)
+            if (leaf) {
+                path.reset()
+                for (q in 0 until 10) {
+                    val an = q * 0.6283f - 1.5708f
+                    val rr = if (q % 2 == 0) s * 1.1f else s * 0.46f
+                    val px = x + cos(an) * rr
+                    val py = y + sin(an) * rr
+                    if (q == 0) path.moveTo(px, py) else path.lineTo(px, py)
+                }
+                path.close()
+                canvas.drawPath(path, paint)
+            } else {
+                rect.set(x - s, y - s * 0.55f, x + s, y + s * 0.55f)
+                canvas.drawOval(rect, paint)
+            }
             canvas.restore()
         }
     }
