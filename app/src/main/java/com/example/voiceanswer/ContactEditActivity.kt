@@ -123,17 +123,31 @@ class ContactEditActivity : BaseActivity() {
         val del = Ui.roundButton(a, 46, ColorDrawable(Color.TRANSPARENT), R.drawable.ic_delete, Theme.RED, 24)
         val nr = NumRow(dataId, e, row)
         del.setOnClickListener {
-            // последний номер просто очищаем, остальные убираем
-            if (numRows.size <= 1) {
-                e.setText("")
-            } else {
-                numRows.remove(nr)
-                numBox.removeView(row)
-            }
+            val shown = e.text.toString().trim()
+            Ui.sheet(
+                a, "Удалить номер?", if (shown.isEmpty()) null else shown,
+                listOf(
+                    Triple(R.drawable.ic_delete, "Удалить") { removeNumber(nr, e, row) },
+                    Triple(R.drawable.ic_close, "Отмена") { }
+                )
+            )
         }
         row.addView(del, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), Ui.dp(a, 4), 0, 0, 0))
         numRows.add(nr)
         numBox.addView(row, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, Ui.dp(a, 12), 0, 0))
+    }
+
+    /** Убирает только выбранный номер; сам контакт и остальные номера не затрагиваются. */
+    private fun removeNumber(nr: NumRow, e: EditText, row: View) {
+        if (nr.dataId >= 0 && !Repo.deleteNumber(this, nr.dataId)) {
+            Toast.makeText(this, "Не удалось удалить номер", Toast.LENGTH_LONG).show()
+            return
+        }
+        numRows.remove(nr)
+        numBox.removeView(row)
+        // если номеров не осталось, оставляем пустую строку для ввода нового
+        if (numRows.isEmpty()) addNumberRow(-1L, "")
+        Avatars.clear()
     }
 
     private fun build() {

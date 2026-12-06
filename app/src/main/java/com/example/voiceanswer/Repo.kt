@@ -291,6 +291,21 @@ object Repo {
         }
     }
 
+    /** Удаляет один номер телефона (строку данных контакта); сам контакт остаётся. */
+    fun deleteNumber(c: Context, dataId: Long): Boolean {
+        if (!has(c, Manifest.permission.WRITE_CONTACTS)) return false
+        return try {
+            val n = c.contentResolver.delete(
+                ContactsContract.Data.CONTENT_URI,
+                "${ContactsContract.Data._ID}=? AND ${ContactsContract.Data.MIMETYPE}=?",
+                arrayOf(dataId.toString(), ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE)
+            )
+            n > 0
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     /** Удаляет человека целиком — все склеенные контакты с его именем. */
     fun deleteContact(c: Context, ids: List<Long>): Boolean {
         if (!has(c, Manifest.permission.WRITE_CONTACTS)) return false
