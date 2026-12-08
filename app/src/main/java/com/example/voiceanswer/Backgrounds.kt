@@ -38,6 +38,7 @@ object Backgrounds {
         Opt("summer", "Летняя"),
         Opt("spring", "Весенняя"),
         Opt("autumn", "Осенняя"),
+        Opt("ligaz", "Liga_Z"),
         Opt("custom", "Своя картинка")
     )
 
@@ -84,10 +85,27 @@ object Backgrounds {
     private var artKind: String? = null
     private var artBmp: Bitmap? = null
 
+    private var glowBmp: Bitmap? = null
+
+    /** Светящаяся эмблема стража для темы Liga_Z (прозрачный слой, пульсирует поверх фона). */
+    private fun ligazGlow(c: Context): Bitmap? {
+        glowBmp?.let { return it }
+        return try {
+            val o = BitmapFactory.Options()
+            o.inScaled = false
+            BitmapFactory.decodeResource(c.applicationContext.resources, R.drawable.ligaz_glow, o).also { glowBmp = it }
+        } catch (e: Exception) {
+            null
+        } catch (e: OutOfMemoryError) {
+            null
+        }
+    }
+
     /** Готовая картина сезона (зима, лето, весна, осень); null — тогда фон рисуется кодом. */
     private fun seasonArt(c: Context, id: String): Bitmap? {
         if (artKind == id && artBmp != null) return artBmp
         val res = when (id) {
+            "ligaz" -> R.drawable.bg_ligaz
             "winter" -> R.drawable.bg_winter
             "summer" -> R.drawable.bg_summer
             "spring" -> R.drawable.bg_spring
@@ -111,6 +129,7 @@ object Backgrounds {
     fun drawable(c: Context, id: String): Drawable? = when (id) {
         "newyear" -> SeasonDrawable(id, nyTop(c))
         "winter", "summer", "spring", "autumn" -> SeasonDrawable(id, null, seasonArt(c, id))
+        "ligaz" -> SeasonDrawable(id, null, seasonArt(c, id), ligazGlow(c))
         "custom" -> loadCustom(c)?.let { CustomDrawable(it) }
         else -> null
     }
@@ -180,7 +199,7 @@ class CustomDrawable(private val bmp: Bitmap) : Drawable() {
  * Сезонные фоны, нарисованные кодом. Неподвижная часть (небо, холмы, деревья) рисуется один раз
  * в картинку, на каждом кадре добавляется только движение: снег, облака, лепестки, листья, бабочки.
  */
-class SeasonDrawable(private val kind: String, private val topBand: Bitmap? = null, private val art: Bitmap? = null) : Drawable() {
+class SeasonDrawable(private val kind: String, private val topBand: Bitmap? = null, private val art: Bitmap? = null, private val glowLayer: Bitmap? = null) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
     private val path = Path()
@@ -237,7 +256,7 @@ class SeasonDrawable(private val kind: String, private val topBand: Bitmap? = nu
         canvas.restore()
         if (!tickScheduled) {
             tickScheduled = true
-            scheduleSelf(tick, SystemClock.uptimeMillis() + 50)
+            scheduleSelf(tick, SystemClock.uptimeMillis() + (if (kind == "ligaz") 33L else 50L))
         }
     }
 
@@ -265,6 +284,7 @@ class SeasonDrawable(private val kind: String, private val topBand: Bitmap? = nu
                 fir(canvas, w * 0.06f, h * 1.0f, w * 0.40f, h * 0.30f, 1)
                 fir(canvas, w * 0.94f, h * 1.0f, w * 0.34f, h * 0.25f, 2)
             }
+            "ligaz" -> sky(canvas, w, h, intArrayOf(0xFF161820.toInt(), 0xFF050508.toInt()), floatArrayOf(0f, 1f))
             "winter" -> winterScene(canvas, w, h)
             "summer" -> summerScene(canvas, w, h)
             "spring" -> springScene(canvas, w, h)
@@ -587,6 +607,17 @@ class SeasonDrawable(private val kind: String, private val topBand: Bitmap? = nu
         val hasArt = pic != null
         when (kind) {
             "newyear" -> flakes(canvas, w, h, t, 55, 5, 0.003f, 0.008f, 0.03f, 0.08f, 0.01f, 0.03f, 1f)
+            "ligaz" -> {
+                val g = glowLayer
+                if (g != null) {
+                    // плавное «дыхание»: период 5 секунд, яркость от 30% до 100%
+                    val k = 0.5f - 0.5f * cos(t * 6.2832f / 5f)
+                    val a = (255f * (0.30f + 0.70f * k)).toInt().coerceIn(0, 255)
+                    val gp = Paint(Paint.FILTER_BITMAP_FLAG)
+                    gp.alpha = a
+                    canvas.drawBitmap(g, null, RectF(artDx, artDy, artDx + g.width * artScale, artDy + g.height * artScale), gp)
+                }
+            }
             "winter" -> {
                 twinkle(canvas, w, h, t)
                 if (hasArt) cabinLife(canvas, t)
