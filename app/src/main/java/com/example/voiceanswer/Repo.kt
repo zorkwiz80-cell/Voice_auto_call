@@ -181,21 +181,58 @@ object Repo {
         }
     }
 
-    fun insertContact(c: Context, name: String, numbers: List<String>, photo: ByteArray? = null): Boolean {
+    /** Аккаунты, в которые можно сохранить контакт: (тип, имя, подпись). Локальное хранилище добавляет сам экран. */
+    class Account(val type: String, val name: String, val label: String)
+
+    fun accounts(c: Context): List<Account> {
+        val out = LinkedHashMap<String, Account>()
+        if (!has(c, Manifest.permission.READ_CONTACTS)) return emptyList()
+        try {
+            c.contentResolver.query(
+                ContactsContract.RawContacts.CONTENT_URI,
+                arrayOf(ContactsContract.RawContacts.ACCOUNT_TYPE, ContactsContract.RawContacts.ACCOUNT_NAME),
+                "${ContactsContract.RawContacts.DELETED}=0", null, null
+            )?.use { cur ->
+                while (cur.moveToNext()) {
+                    val type = cur.getString(0) ?: continue
+                    val name = cur.getString(1) ?: continue
+                    if (type.isBlank() || name.isBlank()) continue
+                    val key = "$type|$name"
+                    if (out.containsKey(key)) continue
+                    val kind = when {
+                        type == "com.google" -> "Google"
+                        type.contains("exchange", true) -> "Exchange"
+                        type.contains("samsung", true) -> "Samsung"
+                        type.contains("sim", true) -> "SIM"
+                        else -> type.substringAfterLast('.')
+                    }
+                    out[key] = Account(type, name, "$kind · $name")
+                }
+            }
+        } catch (_: Exception) {
+        }
+        // Google — первым
+        return out.values.sortedBy { if (it.type == "com.google") 0 else 1 }
+    }
+
+    fun insertContact(
+        c: Context, given: String, family: String, numbers: List<String>, photo: ByteArray? = null, account: Account? = null
+    ): Boolean {
         if (!has(c, Manifest.permission.WRITE_CONTACTS)) return false
         return try {
             val ops = ArrayList<ContentProviderOperation>()
             ops.add(
                 ContentProviderOperation.newInsert(ContactsContract.RawContacts.CONTENT_URI)
-                    .withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, null)
-                    .withValue(ContactsContract.RawContacts.ACCOUNT_NAME, null)
+                    .withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, account?.type)
+                    .withValue(ContactsContract.RawContacts.ACCOUNT_NAME, account?.name)
                     .build()
             )
             ops.add(
                 ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
                     .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
                     .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE)
-                    .withValue(ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, name)
+                    .withValue(ContactsContract.CommonDataKinds.StructuredName.GIVEN_NAME, given)
+                    .withValue(ContactsContract.CommonDataKinds.StructuredName.FAMILY_NAME, family)
                     .build()
             )
             for (number in numbers) {
@@ -232,11 +269,12 @@ object Repo {
      * Сохраняет карточку: имя во всех склеенных контактах, номера — изменить / добавить / удалить.
      * [numbers]: пары (dataId существующего номера или -1 для нового, номер).
      */
-    fun saveContact(c: Context, old: Contact, name: String, numbers: List<Pair<Long, String>>, photo: ByteArray? = null, removePhoto: Boolean = false): Boolean {
+    fun saveContact(c: Context, old: Contact, given: String, family: String, numbers: List<Pair<Long, String>>, photo: ByteArray? = null, removePhoto: Boolean = false): Boolean {
         if (!has(c, Manifest.permission.WRITE_CONTACTS)) return false
         val raw = firstRawContact(c, old.id) ?: return false
         return try {
             val ops = ArrayList<ContentProviderOperation>()
+            val name = (given + " " + family).trim()
             if (name != old.name) {
                 for (id in old.ids) {
                     val r = firstRawContact(c, id) ?: continue
@@ -246,7 +284,8 @@ object Repo {
                                 "${ContactsContract.Data.RAW_CONTACT_ID}=? AND ${ContactsContract.Data.MIMETYPE}=?",
                                 arrayOf(r.toString(), ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE)
                             )
-                            .withValue(ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, name)
+                            .withValue(ContactsContract.CommonDataKinds.StructuredName.GIVEN_NAME, given)
+                            .withValue(ContactsContract.CommonDataKinds.StructuredName.FAMILY_NAME, family)
                             .build()
                     )
                 }

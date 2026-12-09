@@ -30,6 +30,8 @@ class ContactEditActivity : BaseActivity() {
 
     private var contact: Contact? = null
     private lateinit var nameInput: EditText
+    private lateinit var familyInput: EditText
+    private var selAccount: Repo.Account? = null
     private lateinit var avatarView: AvatarView
     private var newPhoto: ByteArray? = null
     private var photoRemoved = false
@@ -183,8 +185,34 @@ class ContactEditActivity : BaseActivity() {
         change.setOnClickListener { photoSheet() }
         col.addView(change, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, Ui.dp(a, 16)))
 
-        nameInput = input("Имя", c?.name ?: intent.getStringExtra(EXTRA_NAME).orEmpty(), false)
+        val full = c?.name ?: intent.getStringExtra(EXTRA_NAME).orEmpty()
+        val firstName = full.trim().substringBefore(' ')
+        val lastName = full.trim().substringAfter(' ', "")
+        nameInput = input("Имя", firstName, false)
         col.addView(nameInput, Ui.lp(Ui.MATCH, Ui.WRAP))
+        familyInput = input("Фамилия", lastName, false)
+        col.addView(familyInput, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, Ui.dp(a, 10), 0, 0))
+
+        if (c == null) {
+            // куда сохранить: аккаунт Google (по умолчанию, если есть) или только телефон
+            val list = Repo.accounts(a)
+            selAccount = list.firstOrNull()
+            val accTv = Ui.text(a, "", 16f, Theme.text)
+            fun refresh() {
+                accTv.text = "Сохранить в: " + (selAccount?.label ?: "Телефон (только на устройстве)")
+            }
+            refresh()
+            accTv.background = Ui.rounded(Theme.card, Ui.dpf(a, 18f))
+            accTv.setPadding(Ui.dp(a, 18), Ui.dp(a, 15), Ui.dp(a, 18), Ui.dp(a, 15))
+            accTv.isClickable = true
+            accTv.setOnClickListener {
+                val items = ArrayList<Triple<Int, String, () -> Unit>>()
+                for (acc in list) items.add(Triple(R.drawable.ic_person, acc.label) { selAccount = acc; refresh() })
+                items.add(Triple(R.drawable.ic_phone_earpiece, "Телефон (только на устройстве)") { selAccount = null; refresh() })
+                Ui.sheet(a, "Куда сохранить контакт", null, items)
+            }
+            col.addView(accTv, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, Ui.dp(a, 10), 0, 0))
+        }
 
         numBox = LinearLayout(a)
         numBox.orientation = LinearLayout.VERTICAL
@@ -244,7 +272,9 @@ class ContactEditActivity : BaseActivity() {
     }
 
     private fun save() {
-        val name = nameInput.text.toString().trim()
+        val given = nameInput.text.toString().trim()
+        val family = familyInput.text.toString().trim()
+        val name = (given + " " + family).trim()
         val nums = numRows.map { it.dataId to it.edit.text.toString().trim() }.filter { it.second.isNotEmpty() }
         if (name.isEmpty() || nums.isEmpty()) {
             Toast.makeText(this, "Введите имя и хотя бы один номер", Toast.LENGTH_SHORT).show()
@@ -256,7 +286,7 @@ class ContactEditActivity : BaseActivity() {
             return
         }
         val c = contact
-        val ok = if (c == null) Repo.insertContact(this, name, nums.map { it.second }, newPhoto) else Repo.saveContact(this, c, name, nums, newPhoto, photoRemoved)
+        val ok = if (c == null) Repo.insertContact(this, given, family, nums.map { it.second }, newPhoto, selAccount) else Repo.saveContact(this, c, given, family, nums, newPhoto, photoRemoved)
         if (ok) {
             Avatars.clear()
             Toast.makeText(this, "Сохранено", Toast.LENGTH_SHORT).show()
