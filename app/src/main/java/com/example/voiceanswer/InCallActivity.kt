@@ -71,7 +71,6 @@ class InCallActivity : BaseActivity(), Calls.Listener {
     private lateinit var bSpeaker: ControlButton
     private lateinit var bHold: ControlButton
     private lateinit var bAdd: ControlButton
-    private lateinit var bHeadset: ControlButton
     private lateinit var bMerge: ControlButton
     private lateinit var bSwap: ControlButton
 
@@ -254,8 +253,8 @@ class InCallActivity : BaseActivity(), Calls.Listener {
         bMute.setOnClickListener { Calls.setMuted(!Calls.isMuted()) }
         bKeypad = ControlButton(a, R.drawable.ic_dialpad, "Клавиши", cs)
         bKeypad.setOnClickListener { toggleKeypad() }
-        bSpeaker = ControlButton(a, R.drawable.ic_volume_up, "Динамик", cs)
-        bSpeaker.setOnClickListener { Calls.setSpeaker(!Calls.isSpeakerOn(), a) }
+        bSpeaker = ControlButton(a, R.drawable.ic_volume_up, "Звук", cs)
+        bSpeaker.setOnClickListener { Calls.cycleRoute(a) }
         bHold = ControlButton(a, R.drawable.ic_pause, "Пауза", cs)
         bHold.setOnClickListener {
             val c = Calls.primary() ?: return@setOnClickListener
@@ -271,13 +270,6 @@ class InCallActivity : BaseActivity(), Calls.Listener {
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(i)
         }
-        bHeadset = ControlButton(a, R.drawable.ic_headset, "Наушники", cs)
-        bHeadset.setOnClickListener {
-            val route = Calls.audioState?.route
-            val kind = Calls.headsetKind(a)
-            val target = if (kind == Calls.Headset.BLUETOOTH) CallAudioState.ROUTE_BLUETOOTH else CallAudioState.ROUTE_WIRED_HEADSET
-            if (route == target) Calls.setRoute(CallAudioState.ROUTE_EARPIECE) else Calls.setRoute(target)
-        }
         bMerge = ControlButton(a, R.drawable.ic_call, "Объединить", cs)
         bMerge.setOnClickListener { Calls.merge() }
         bSwap = ControlButton(a, R.drawable.ic_call_received, "Переключить", cs)
@@ -285,7 +277,7 @@ class InCallActivity : BaseActivity(), Calls.Listener {
 
         row1 = rowOf(bMute, bKeypad, bSpeaker)
         row2 = rowOf(bHold, bAdd)
-        row3 = rowOf(bHeadset, bMerge, bSwap)
+        row3 = rowOf(bMerge, bSwap)
         activeBox.addView(row1, Ui.lp(Ui.MATCH, Ui.WRAP))
         activeBox.addView(row2, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, Ui.dp(a, 10), 0, 0))
         activeBox.addView(row3, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, Ui.dp(a, 10), 0, 0))
@@ -477,18 +469,33 @@ class InCallActivity : BaseActivity(), Calls.Listener {
 
         // Кнопки разговора
         bMute.setActive(Calls.isMuted())
-        bSpeaker.setActive(Calls.isSpeakerOn())
+        // одна кнопка звука: значок и подпись показывают, куда сейчас идёт звук
+        val rt0 = Calls.audioState?.route
+        bSpeaker.setActive(rt0 != null && rt0 != CallAudioState.ROUTE_EARPIECE)
+        bSpeaker.setIcon(
+            when (rt0) {
+                CallAudioState.ROUTE_SPEAKER -> R.drawable.ic_volume_up
+                CallAudioState.ROUTE_BLUETOOTH, CallAudioState.ROUTE_WIRED_HEADSET -> R.drawable.ic_headset
+                else -> R.drawable.ic_phone_earpiece
+            }
+        )
+        bSpeaker.setLabel(
+            when (rt0) {
+                CallAudioState.ROUTE_SPEAKER -> "Громкая связь"
+                CallAudioState.ROUTE_BLUETOOTH -> "Bluetooth"
+                CallAudioState.ROUTE_WIRED_HEADSET -> "Наушники"
+                else -> "Телефон"
+            }
+        )
         bHold.setActive(holding)
         bHold.setLabel(if (holding) "Продолжить" else "Пауза")
         val headset = Calls.headsetKind(this)
         val rt = Calls.audioState?.route
-        bHeadset.visibility = if (headset == Calls.Headset.NONE) View.INVISIBLE else View.VISIBLE
-        bHeadset.setActive(rt == CallAudioState.ROUTE_BLUETOOTH || rt == CallAudioState.ROUTE_WIRED_HEADSET)
         val heldCall = Calls.held()
         bSwap.visibility = if (heldCall != null) View.VISIBLE else View.INVISIBLE
         bMerge.visibility = if (Calls.canMerge()) View.VISIBLE else View.INVISIBLE
         if (keypadBox.visibility != View.VISIBLE) {
-            row3.visibility = if (headset != Calls.Headset.NONE || heldCall != null || Calls.canMerge()) View.VISIBLE else View.GONE
+            row3.visibility = if (heldCall != null || Calls.canMerge()) View.VISIBLE else View.GONE
         }
         routeTv.text = when {
             ringing -> ""

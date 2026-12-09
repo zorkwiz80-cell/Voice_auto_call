@@ -501,6 +501,26 @@ object Calls {
         else CallAudioState.ROUTE_WIRED_OR_EARPIECE
     }
 
+    /** Доступные выходы звука по порядку: Bluetooth, проводные наушники, трубка, громкая связь. */
+    private fun availableRoutes(): List<Int> {
+        val mask = audioState?.supportedRouteMask ?: 0
+        val out = ArrayList<Int>()
+        if (mask and CallAudioState.ROUTE_BLUETOOTH != 0) out.add(CallAudioState.ROUTE_BLUETOOTH)
+        if (mask and CallAudioState.ROUTE_WIRED_HEADSET != 0) out.add(CallAudioState.ROUTE_WIRED_HEADSET)
+        if (mask and CallAudioState.ROUTE_EARPIECE != 0 || out.isEmpty()) out.add(CallAudioState.ROUTE_EARPIECE)
+        out.add(CallAudioState.ROUTE_SPEAKER)
+        return out
+    }
+
+    /** Одна кнопка: каждое нажатие переключает на следующий выход звука (наушники → трубка → громкая связь → …). */
+    fun cycleRoute(ctx: Context) {
+        val list = availableRoutes()
+        val cur = audioState?.route ?: CallAudioState.ROUTE_EARPIECE
+        val i = list.indexOf(cur)
+        val next = list[(i + 1) % list.size]
+        if (next == CallAudioState.ROUTE_SPEAKER) setSpeaker(true, ctx) else setRoute(next)
+    }
+
     fun isSpeakerOn(): Boolean = audioState?.route == CallAudioState.ROUTE_SPEAKER
 
     fun isMuted(): Boolean = audioState?.isMuted == true

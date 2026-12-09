@@ -48,6 +48,7 @@ class MainActivity : BaseActivity() {
         const val REQ_MIC = 13
         const val REQ_RINGTONE = 14
         const val REQ_AUDIO = 15
+        const val REQ_WRITE_CONTACTS = 16
     }
 
     private class Row(val header: String?, val contact: Contact?)
@@ -691,11 +692,31 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    /** Звёздочка у контакта: добавляет в избранное (контакт сразу показывается наверху списка) или убирает оттуда. */
+    private fun toggleStar(c: Contact) {
+        if (!Perms.has(this, Manifest.permission.WRITE_CONTACTS)) {
+            requestPermissions(arrayOf(Manifest.permission.WRITE_CONTACTS), REQ_WRITE_CONTACTS)
+            Toast.makeText(this, "Разрешите изменение контактов и нажмите звёздочку ещё раз", Toast.LENGTH_LONG).show()
+            return
+        }
+        val now = !c.starred
+        if (!Repo.setStarred(this, c.ids, now)) {
+            Toast.makeText(this, "Не удалось изменить избранное", Toast.LENGTH_SHORT).show()
+            return
+        }
+        contacts = contacts.map {
+            if (it.id == c.id) Contact(it.id, it.lookupKey, it.name, it.number, now, it.photo, it.dataId, it.numbers, it.ids) else it
+        }
+        applyContacts()
+        Toast.makeText(this, if (now) "Добавлено в избранное" else "Убрано из избранного", Toast.LENGTH_SHORT).show()
+    }
+
     private inner class ContactHolder {
         val a = this@MainActivity
         val root = LinearLayout(a)
         val avatar = AvatarView(a, Ui.dp(a, 46), 17f)
         val name = Ui.text(a, "", 18f, Theme.text)
+        val star = android.widget.ImageView(a)
 
         init {
             root.orientation = LinearLayout.HORIZONTAL
@@ -707,11 +728,19 @@ class MainActivity : BaseActivity() {
             name.maxLines = 1
             name.ellipsize = TextUtils.TruncateAt.END
             root.addView(name, Ui.margins(Ui.lp(0, Ui.WRAP, 1f), Ui.dp(a, 16), 0, 0, 0))
+            star.setPadding(Ui.dp(a, 10), Ui.dp(a, 10), Ui.dp(a, 10), Ui.dp(a, 10))
+            star.scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            star.background = Ui.ripple(ColorDrawable(Color.TRANSPARENT), Ui.dpf(a, 22f))
+            root.addView(star, Ui.margins(Ui.lp(Ui.dp(a, 44), Ui.dp(a, 44)), Ui.dp(a, 6), 0, 0, 0))
         }
 
         fun bind(c: Contact) {
             avatar.bind(c.name, c.photo)
             name.text = c.name
+            star.setImageResource(if (c.starred) R.drawable.ic_star else R.drawable.ic_star_border)
+            star.setColorFilter(if (c.starred) 0xFFFFC107.toInt() else Theme.sub)
+            star.contentDescription = if (c.starred) "Убрать из избранного" else "В избранное"
+            star.setOnClickListener { toggleStar(c) }
             root.setOnClickListener { contactSheet(c) }
         }
     }
