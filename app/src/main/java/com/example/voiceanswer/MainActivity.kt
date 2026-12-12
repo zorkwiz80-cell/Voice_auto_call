@@ -172,6 +172,18 @@ class MainActivity : BaseActivity() {
         for (b in banners) b.update()
         reload()
         if (Calls.calls.isEmpty()) VoiceListener.restoreSound(this)
+        if (Calls.calls.isEmpty()) {
+            Updater.autoCheck(this) { info ->
+                if (isFinishing || isDestroyed) return@autoCheck
+                Ui.sheet(
+                    this, "Доступно обновление", "Версия " + info.name + " (у вас " + Updater.installedName(this) + ")",
+                    listOf(
+                        Triple(R.drawable.ic_download, "Обновить сейчас") { Updater.downloadAndInstall(this) },
+                        Triple(R.drawable.ic_close, "Позже") { }
+                    )
+                )
+            }
+        }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {

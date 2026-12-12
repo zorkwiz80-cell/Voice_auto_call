@@ -25,6 +25,11 @@ object Prefs {
     const val K_CLEAR_VOICE = "clear_voice"
     const val K_RAMP = "ramp_ring"
     const val K_VIBRATE_CALL = "vibrate_call"
+    const val K_UPDATE_CHECK = "update_check"
+
+    fun updateCheck(c: Context) = flag(c, K_UPDATE_CHECK, true)
+    fun lastUpdateCheck(c: Context): Long = p(c).getLong("update_last", 0L)
+    fun setLastUpdateCheck(c: Context, v: Long) = p(c).edit().putLong("update_last", v).apply()
 
     fun vibrateCall(c: Context) = flag(c, K_VIBRATE_CALL, true)
     fun voiceEnabled(c: Context) = flag(c, K_VOICE, true)
@@ -65,6 +70,7 @@ object Prefs {
         K_CLEAR_VOICE -> clearVoice(c)
         K_RAMP -> rampRing(c)
         K_VIBRATE_CALL -> vibrateCall(c)
+        K_UPDATE_CHECK -> updateCheck(c)
         else -> false
     }
 

@@ -160,10 +160,11 @@ class SettingsActivity : BaseActivity() {
         buildRinging(col)
         buildWords(col)
         buildTest(col)
+        buildUpdate(col)
         buildLook(col)
         buildHelp(col)
 
-        val about = Ui.text(a, "Голосовой телефон 1.8\n© 2026 Liga_Z · Лицензия MIT", 13f, Theme.sub)
+        val about = Ui.text(a, "Голосовой телефон 1.9\n© 2026 Liga_Z · Лицензия MIT", 13f, Theme.sub)
         about.gravity = Gravity.CENTER
         col.addView(about, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, Ui.dp(a, 20), 0, 0))
 
@@ -328,6 +329,33 @@ class SettingsActivity : BaseActivity() {
         row.addView(input, Ui.lp(0, Ui.WRAP, 1f))
         row.addView(pill("Добавить") { add() }, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), Ui.dp(a, 8), 0, 0, 0))
         parent.addView(row, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, Ui.dp(a, 10), 0, 0))
+    }
+
+    private fun buildUpdate(col: LinearLayout) {
+        val a = this
+        val c = card(col, "Обновление приложения", "Сейчас установлена версия " + Updater.installedName(a) + ". Новые версии берутся с GitHub, Play Маркет не нужен.")
+        switchRow(c, "Проверять при запуске", "Если вышла новая версия, приложение предложит обновиться", Prefs.K_UPDATE_CHECK)
+        val result = Ui.text(a, "", 14f, Theme.sub)
+        val btn = pill("Проверить обновления") { }
+        fun showInstall() {
+            btn.text = "Скачать и установить"
+            btn.setOnClickListener { Updater.downloadAndInstall(a) { s -> result.text = s } }
+        }
+        btn.setOnClickListener {
+            result.text = "Проверяю…"
+            Updater.check(a) { info, err ->
+                when {
+                    err != null -> result.text = err
+                    info != null -> {
+                        result.text = "Доступна версия " + info.name
+                        showInstall()
+                    }
+                    else -> result.text = "У вас последняя версия"
+                }
+            }
+        }
+        c.addView(btn, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, Ui.dp(a, 12), 0, 0))
+        c.addView(result, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, Ui.dp(a, 8), 0, 0))
     }
 
     private fun buildTest(col: LinearLayout) {
