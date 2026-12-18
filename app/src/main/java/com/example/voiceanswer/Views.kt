@@ -297,7 +297,7 @@ class KeypadView(
             r.gravity = Gravity.CENTER
             for (ch in row) {
                 r.addView(key(c, ch), Ui.margins(Ui.lp(Ui.dp(c, keyDp), Ui.dp(c, keyDp)),
-                    Ui.dp(c, 8), Ui.dp(c, 5), Ui.dp(c, 8), Ui.dp(c, 5)))
+                    Ui.dp(c, 12), Ui.dp(c, 5), Ui.dp(c, 12), Ui.dp(c, 5)))
             }
             addView(r, Ui.lp(Ui.WRAP, Ui.WRAP))
         }
@@ -309,7 +309,7 @@ class KeypadView(
         box.gravity = Gravity.CENTER
         box.background = Ui.ripple(Ui.oval(keyFill), 0f, true)
         box.isClickable = true
-        val digit = Ui.light(c, ch.toString(), if (ch == '*' || ch == '#') 32f else 36f, textColor)
+        val digit = Ui.light(c, ch.toString(), if (ch == '*' || ch == '#') 38f else 42f, textColor)
         digit.gravity = Gravity.CENTER
         box.addView(digit, Ui.lp(Ui.WRAP, Ui.WRAP))
         box.setOnTouchListener { v, e ->

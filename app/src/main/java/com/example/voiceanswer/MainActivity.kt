@@ -1154,7 +1154,7 @@ class MainActivity : BaseActivity() {
         val a = this
         // размер кнопок подгоняем под высоту экрана, чтобы кнопка вызова всегда помещалась
         val heightDp = resources.displayMetrics.heightPixels / resources.displayMetrics.density
-        val keySize = ((heightDp - 80f - 62f - 66f - 26f - 100f - 58f) / 5f).toInt().coerceIn(52, 80)
+        val keySize = ((heightDp - 80f - 62f - 66f - 26f - 100f - 58f) / 5f + 10f).toInt().coerceIn(56, 84)
         maxSuggest = if (heightDp >= 760f) 5 else 3
         val p = LinearLayout(a)
         p.orientation = LinearLayout.VERTICAL
@@ -1171,12 +1171,12 @@ class MainActivity : BaseActivity() {
         val field = LinearLayout(a)
         field.orientation = LinearLayout.HORIZONTAL
         field.gravity = Gravity.CENTER_VERTICAL
-        field.background = Ui.rounded(Theme.card, Ui.dpf(a, 22f))
+        field.background = Ui.rounded(Theme.card, Ui.dpf(a, 30f))
         field.setPadding(Ui.dp(a, 16), 0, Ui.dp(a, 6), 0)
         dialField = EditText(a)
         dialField.setTextColor(Theme.text)
         dialField.setHintTextColor(Theme.sub)
-        dialField.hint = "Введите или вставьте номер"
+        dialField.hint = "Введите номер"
         dialField.textSize = 24f
         dialField.typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)
         dialField.isSingleLine = true
@@ -1207,15 +1207,15 @@ class MainActivity : BaseActivity() {
         field.addView(iconButton(R.drawable.ic_content_copy) {
             if (dialed.isEmpty()) Toast.makeText(a, "Сначала введите номер", Toast.LENGTH_SHORT).show() else copy(dialed.toString())
         }, Ui.lp(Ui.dp(a, 46), Ui.dp(a, 46)))
-        p.addView(field, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), Ui.dp(a, 16), Ui.dp(a, 6), Ui.dp(a, 16), 0))
         dialHint = Ui.text(a, "", 16f, Theme.sub)
         dialHint.gravity = Gravity.CENTER
-        p.addView(dialHint, Ui.lp(Ui.MATCH, Ui.dp(a, 26)))
         suggestBox = LinearLayout(a)
         suggestBox.orientation = LinearLayout.VERTICAL
-        p.addView(suggestBox, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), Ui.dp(a, 16), Ui.dp(a, 4), Ui.dp(a, 16), 0))
-
+        // сверху вниз: пустое место, похожие номера, поле номера, клавиатура (поле не прыгает при подсказках)
         p.addView(View(a), Ui.lp(Ui.MATCH, 0, 1f))
+        p.addView(dialHint, Ui.lp(Ui.MATCH, Ui.dp(a, 26)))
+        p.addView(suggestBox, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), Ui.dp(a, 16), Ui.dp(a, 4), Ui.dp(a, 16), Ui.dp(a, 6)))
+        p.addView(field, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), Ui.dp(a, 16), Ui.dp(a, 4), Ui.dp(a, 16), Ui.dp(a, 12)))
         p.addView(
             KeypadView(a, keySize, Theme.text, Theme.card,
                 onDown = { ch -> dialed.append(ch); updateDial() },
@@ -1262,7 +1262,7 @@ class MainActivity : BaseActivity() {
             true
         }
         bottom.addView(back)
-        p.addView(bottom, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, Ui.dp(a, 8), 0, Ui.dp(a, 20)))
+        p.addView(bottom, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, Ui.dp(a, 8), 0, Ui.dp(a, 34)))
         return p
     }
 
