@@ -345,7 +345,6 @@ class MainActivity : BaseActivity() {
         val page = LinearLayout(a)
         page.orientation = LinearLayout.VERTICAL
         page.addView(header("Недавние", true), Ui.lp(Ui.MATCH, Ui.WRAP))
-        page.addView(FlipClockView(a), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, Ui.dp(a, 6), 0, 0))
 
         searchBox = searchField("Поиск по журналу") {
             logQuery = it
