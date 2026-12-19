@@ -11,8 +11,8 @@ android {
         applicationId = "com.example.voicephone"
         minSdk = 26
         targetSdk = 34
-        versionCode = 53
-        versionName = "1.10"
+        versionCode = 54
+        versionName = "1.11"
     }
 
     signingConfigs {
