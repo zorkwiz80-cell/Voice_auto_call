@@ -11,6 +11,7 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.speech.tts.TextToSpeech
 import android.provider.Settings
 import android.text.TextUtils
 import android.view.Gravity
@@ -164,7 +165,7 @@ class SettingsActivity : BaseActivity() {
         buildLook(col)
         buildHelp(col)
 
-        val about = Ui.text(a, "Голосовой телефон 1.10.1\n© 2026 Liga_Z · Лицензия MIT", 13f, Theme.sub)
+        val about = Ui.text(a, "Голосовой телефон 1.12\n© 2026 Liga_Z · Лицензия MIT", 13f, Theme.sub)
         about.gravity = Gravity.CENTER
         col.addView(about, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, Ui.dp(a, 20), 0, 0))
 
@@ -206,6 +207,84 @@ class SettingsActivity : BaseActivity() {
         switchRow(c, "Если подключены наушники", "Говорить через наушники, динамик не включать", Prefs.K_HEADSET_FIRST)
         switchRow(c, "Слушать команды через наушники", "Bluetooth-наушники: микрофон наушников (по возможности)", Prefs.K_HEADSET_MIC)
         switchRow(c, "Тихий рингтон", "Когда звонят, громкость звонка 50%; после звонка возвращается прежняя", Prefs.K_QUIET_RINGER)
+
+        val v = card(col, "Голос озвучивания", "Каким голосом телефон говорит «Звонит Мама». Самые приятные и чёткие голоса даёт движок Google (или Яндекс/RHVoice, если установлены).")
+        v.addView(softPill("Выбрать голос") { pickTtsVoice() }, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, Ui.dp(a, 10), 0, 0))
+        label(v, "СКОРОСТЬ РЕЧИ")
+        choices(v, listOf("80" to "Медленнее", "95" to "Спокойно", "110" to "Бодрее"), nearest(Prefs.ttsRate(a), listOf(80, 95, 110)).toString()) {
+            Prefs.setTtsRate(a, it.toInt())
+            rebuild()
+            previewTts(null)
+        }
+        label(v, "ТЕМБР")
+        choices(v, listOf("90" to "Ниже", "105" to "Мягкий", "120" to "Выше"), nearest(Prefs.ttsPitch(a), listOf(90, 105, 120)).toString()) {
+            Prefs.setTtsPitch(a, it.toInt())
+            rebuild()
+            previewTts(null)
+        }
+        v.addView(softPill("Прослушать") { previewTts(null) }, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, Ui.dp(a, 12), 0, 0))
+        v.addView(softPill("Установить другой голос (настройки Android)") {
+            try {
+                startActivity(Intent("com.android.settings.TTS_SETTINGS"))
+            } catch (e: Exception) {
+                Toast.makeText(a, "Откройте: Настройки → Язык и ввод → Синтез речи", Toast.LENGTH_LONG).show()
+            }
+        }, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, Ui.dp(a, 8), 0, 0))
+    }
+
+    private var prevTts: TextToSpeech? = null
+
+    private fun nearest(v: Int, opts: List<Int>): Int = opts.minByOrNull { Math.abs(it - v) } ?: v
+
+    /** Проговаривает пример выбранным голосом; [voiceName] — пробный голос до сохранения. */
+    private fun previewTts(voiceName: String?) {
+        val a = this
+        prevTts?.let { try { it.stop(); it.shutdown() } catch (_: Exception) {} }
+        prevTts = null
+        var t: TextToSpeech? = null
+        t = TextToSpeech(applicationContext) { st ->
+            val tt = t ?: return@TextToSpeech
+            if (st != TextToSpeech.SUCCESS) return@TextToSpeech
+            TtsVoices.apply(a, tt)
+            if (voiceName != null) TtsVoices.russian(tt).firstOrNull { it.name == voiceName }?.let { tt.voice = it }
+            tt.speak("Звонит Мама", TextToSpeech.QUEUE_FLUSH, TtsVoices.loud(), "preview")
+        }
+        prevTts = t
+    }
+
+    private fun pickTtsVoice() {
+        val a = this
+        var t: TextToSpeech? = null
+        t = TextToSpeech(applicationContext) { st ->
+            val tt = t
+            if (st != TextToSpeech.SUCCESS || tt == null) {
+                Toast.makeText(a, "Синтез речи недоступен", Toast.LENGTH_LONG).show()
+                return@TextToSpeech
+            }
+            val list = TtsVoices.russian(tt)
+            try { tt.shutdown() } catch (_: Exception) {}
+            if (list.isEmpty()) {
+                Toast.makeText(a, "Русские голоса не найдены. Установите их в настройках синтеза речи", Toast.LENGTH_LONG).show()
+                return@TextToSpeech
+            }
+            val acts = ArrayList<Triple<Int, String, () -> Unit>>()
+            acts.add(Triple(R.drawable.ic_check, "Автоматически (лучший)") { Prefs.setTtsVoice(a, ""); previewTts(null); rebuild() })
+            for ((i, v) in list.take(8).withIndex()) {
+                val q = if (v.quality >= 400) "высокое" else "обычное"
+                acts.add(Triple(R.drawable.ic_volume_up, "Голос " + (i + 1) + " · " + q + if (v.isNetworkConnectionRequired) " · онлайн" else "") {
+                    Prefs.setTtsVoice(a, v.name)
+                    previewTts(v.name)
+                    rebuild()
+                })
+            }
+            Ui.sheet(a, "Голос озвучивания", "Нажмите на голос — он сразу прозвучит", acts)
+        }
+    }
+
+    override fun onDestroy() {
+        prevTts?.let { try { it.stop(); it.shutdown() } catch (_: Exception) {} }
+        prevTts = null
+        super.onDestroy()
     }
 
     /** Ряд кнопок-вариантов: выбранный подсвечен цветом темы. */

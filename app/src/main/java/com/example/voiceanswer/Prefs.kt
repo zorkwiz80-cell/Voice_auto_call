@@ -141,6 +141,14 @@ object Prefs {
     fun rampSeconds(c: Context): Int = p(c).getInt("ramp_sec", 12)
     fun setRampSeconds(c: Context, s: Int) = p(c).edit().putInt("ramp_sec", s).apply()
 
+    /** Голос озвучивания: имя голоса системы ("" — выбрать лучший русский автоматически), скорость и высота в процентах. */
+    fun ttsVoice(c: Context): String = p(c).getString("tts_voice", "") ?: ""
+    fun setTtsVoice(c: Context, v: String) = p(c).edit().putString("tts_voice", v).apply()
+    fun ttsRate(c: Context): Int = p(c).getInt("tts_rate", 95).coerceIn(60, 140)
+    fun setTtsRate(c: Context, v: Int) = p(c).edit().putInt("tts_rate", v).apply()
+    fun ttsPitch(c: Context): Int = p(c).getInt("tts_pitch", 105).coerceIn(70, 140)
+    fun setTtsPitch(c: Context, v: Int) = p(c).edit().putInt("tts_pitch", v).apply()
+
     /** Фоновая тема: none, newyear, winter, summer, spring, autumn, custom. */
     fun bgTheme(c: Context): String {
         val id = p(c).getString("bg_theme", "none") ?: "none"

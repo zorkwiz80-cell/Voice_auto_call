@@ -9,6 +9,30 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 
+object TtsVoices {
+    /** Русские голоса системы, лучшие по качеству — первыми. */
+    fun russian(t: TextToSpeech): List<android.speech.tts.Voice> = try {
+        (t.voices ?: emptySet()).filter { it.locale.language == "ru" && !it.features.orEmpty().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) }
+            .sortedWith(compareByDescending<android.speech.tts.Voice> { it.quality }.thenBy { it.isNetworkConnectionRequired }.thenBy { it.name })
+    } catch (e: Exception) { emptyList() }
+
+    /** Применяет сохранённый голос, скорость и высоту. */
+    fun apply(ctx: Context, t: TextToSpeech) {
+        try {
+            t.setLanguage(Locale.forLanguageTag("ru-RU"))
+            val list = russian(t)
+            val saved = Prefs.ttsVoice(ctx)
+            val v = list.firstOrNull { it.name == saved } ?: list.firstOrNull()
+            if (v != null) t.voice = v
+            t.setSpeechRate(Prefs.ttsRate(ctx) / 100f)
+            t.setPitch(Prefs.ttsPitch(ctx) / 100f)
+        } catch (_: Exception) {
+        }
+    }
+
+    fun loud(): Bundle = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1f) }
+}
+
 /** Озвучивает, кто звонит. Всё приходит и уходит в главном потоке. */
 class Announcer(private val ctx: Context) {
     private val main = Handler(Looper.getMainLooper())
@@ -36,7 +60,7 @@ class Announcer(private val ctx: Context) {
             return
         }
         try {
-            t.setLanguage(Locale.forLanguageTag("ru-RU"))
+            TtsVoices.apply(ctx, t)
             t.setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
@@ -82,7 +106,7 @@ class Announcer(private val ctx: Context) {
             return
         }
         val r = try {
-            t.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "caller")
+            t.speak(text, TextToSpeech.QUEUE_FLUSH, TtsVoices.loud(), "caller")
         } catch (e: Exception) {
             TextToSpeech.ERROR
         }
