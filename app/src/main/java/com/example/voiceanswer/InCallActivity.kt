@@ -46,6 +46,8 @@ class InCallActivity : BaseActivity(), Calls.Listener {
     private lateinit var chip: TextView
     private lateinit var pulse: PulseView
     private lateinit var avatarFrame: FrameLayout
+    private lateinit var photoBg: ImageView
+    private lateinit var photoScrim: View
     private lateinit var avatar: AvatarView
     private lateinit var nameTv: TextView
     private lateinit var numberTv: TextView
@@ -130,6 +132,19 @@ class InCallActivity : BaseActivity(), Calls.Listener {
             window.statusBarColor = top
             window.navigationBarColor = bottom
         }
+
+        // Фото абонента на весь экран (если есть) и затемнение снизу, чтобы читались имя и кнопки
+        photoBg = ImageView(a)
+        photoBg.scaleType = ImageView.ScaleType.CENTER_CROP
+        photoBg.visibility = View.GONE
+        root.addView(photoBg, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
+        photoScrim = View(a)
+        photoScrim.visibility = View.GONE
+        photoScrim.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(0x55000000, 0x00000000, 0x00000000, 0xCC050508.toInt(), 0xF2050508.toInt())
+        )
+        root.addView(photoScrim, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
 
         val outer = LinearLayout(a)
         outer.orientation = LinearLayout.VERTICAL
@@ -517,6 +532,29 @@ class InCallActivity : BaseActivity(), Calls.Listener {
         if (key == avatarKey) return
         avatarKey = key
         avatar.bind(name, photo)
+        setPhotoMode(null)
+        if (!photo.isNullOrEmpty()) {
+            val w = resources.displayMetrics.widthPixels
+            Avatars.load(this, photo, w) { bmp ->
+                if (avatarKey == key && bmp != null) setPhotoMode(bmp)
+            }
+        }
+    }
+
+    /** Фото на весь экран: фон-картинка, а вместо маленькой аватарки — пустое место сверху, чтобы текст оказался внизу. */
+    private fun setPhotoMode(bmp: android.graphics.Bitmap?) {
+        val on = bmp != null
+        photoBg.setImageBitmap(bmp)
+        photoBg.visibility = if (on) View.VISIBLE else View.GONE
+        photoScrim.visibility = if (on) View.VISIBLE else View.GONE
+        avatar.visibility = if (on) View.INVISIBLE else View.VISIBLE
+        pulse.visibility = if (on) View.INVISIBLE else View.VISIBLE
+        val lp = avatarFrame.layoutParams
+        val h = if (on) (resources.displayMetrics.heightPixels * 0.42f).toInt() else s(230)
+        if (lp.height != h) {
+            lp.height = h
+            avatarFrame.layoutParams = lp
+        }
     }
 
     private fun startAcceptPulse(ringing: Boolean) {
