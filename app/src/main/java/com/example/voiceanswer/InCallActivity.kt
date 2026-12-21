@@ -46,8 +46,7 @@ class InCallActivity : BaseActivity(), Calls.Listener {
     private lateinit var chip: TextView
     private lateinit var pulse: PulseView
     private lateinit var avatarFrame: FrameLayout
-    private lateinit var photoBg: ImageView
-    private lateinit var photoScrim: View
+    private lateinit var photoSq: ImageView
     private lateinit var avatar: AvatarView
     private lateinit var nameTv: TextView
     private lateinit var numberTv: TextView
@@ -133,19 +132,6 @@ class InCallActivity : BaseActivity(), Calls.Listener {
             window.navigationBarColor = bottom
         }
 
-        // Фото абонента на весь экран (если есть) и затемнение снизу, чтобы читались имя и кнопки
-        photoBg = ImageView(a)
-        photoBg.scaleType = ImageView.ScaleType.CENTER_CROP
-        photoBg.visibility = View.GONE
-        root.addView(photoBg, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
-        photoScrim = View(a)
-        photoScrim.visibility = View.GONE
-        photoScrim.background = GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(0x55000000, 0x00000000, 0x00000000, 0xCC050508.toInt(), 0xF2050508.toInt())
-        )
-        root.addView(photoScrim, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
-
         val outer = LinearLayout(a)
         outer.orientation = LinearLayout.VERTICAL
         root.addView(outer, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
@@ -172,6 +158,18 @@ class InCallActivity : BaseActivity(), Calls.Listener {
         avatarFrame.addView(pulse, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
         avatar = AvatarView(a, s(116), 44f * sc)
         avatarFrame.addView(avatar, FrameLayout.LayoutParams(s(116), s(116), Gravity.CENTER))
+        // Крупное фото в скруглённом квадрате (если у абонента есть фото)
+        photoSq = ImageView(a)
+        photoSq.scaleType = ImageView.ScaleType.CENTER_CROP
+        photoSq.visibility = View.GONE
+        photoSq.elevation = Ui.dpf(a, 10f)
+        photoSq.clipToOutline = true
+        photoSq.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: android.graphics.Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, Ui.dpf(a, 30f))
+            }
+        }
+        avatarFrame.addView(photoSq, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
         col.addView(avatarFrame, Ui.margins(Ui.lp(s(230), s(230)), 0, Ui.dp(a, 6), 0, 0))
 
         nameTv = Ui.text(a, "", 32f * sc, Color.WHITE, true)
@@ -541,18 +539,20 @@ class InCallActivity : BaseActivity(), Calls.Listener {
         }
     }
 
-    /** Фото на весь экран: фон-картинка, а вместо маленькой аватарки — пустое место сверху, чтобы текст оказался внизу. */
+    /** Фото в крупном скруглённом квадрате вместо маленькой аватарки. */
     private fun setPhotoMode(bmp: android.graphics.Bitmap?) {
         val on = bmp != null
-        photoBg.setImageBitmap(bmp)
-        photoBg.visibility = if (on) View.VISIBLE else View.GONE
-        photoScrim.visibility = if (on) View.VISIBLE else View.GONE
+        photoSq.setImageBitmap(bmp)
+        photoSq.visibility = if (on) View.VISIBLE else View.GONE
         avatar.visibility = if (on) View.INVISIBLE else View.VISIBLE
         pulse.visibility = if (on) View.INVISIBLE else View.VISIBLE
+        val dm = resources.displayMetrics
+        val side = minOf(dm.widthPixels - Ui.dp(this, 48), (dm.heightPixels * 0.40f).toInt())
         val lp = avatarFrame.layoutParams
-        val h = if (on) (resources.displayMetrics.heightPixels * 0.42f).toInt() else s(230)
-        if (lp.height != h) {
+        val h = if (on) side else s(230)
+        if (lp.height != h || lp.width != (if (on) side else s(230))) {
             lp.height = h
+            lp.width = if (on) side else s(230)
             avatarFrame.layoutParams = lp
         }
     }
