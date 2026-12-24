@@ -32,6 +32,15 @@ object Sms {
         return if (k.length >= 5 && address.none { it.isLetter() }) k else address.lowercase()
     }
 
+    private fun readPrefs(c: Context) = c.getSharedPreferences("sms_read", Context.MODE_PRIVATE)
+
+    /** Помечает переписку прочитанной в этом приложении (системную базу СМС не меняем — для этого нужно быть приложением СМС по умолчанию). */
+    fun markRead(c: Context, address: String, upToDate: Long) {
+        val k = key(address)
+        val p = readPrefs(c)
+        if (upToDate > p.getLong(k, 0L)) p.edit().putLong(k, upToDate).apply()
+    }
+
     fun canRead(c: Context): Boolean = Perms.has(c, Manifest.permission.READ_SMS)
 
     /** Переписки, новые сверху. [names] — карта «ключ номера → имя из контактов». */
@@ -42,6 +51,7 @@ object Sms {
             var unread = 0
         }
         val map = LinkedHashMap<String, Acc>()
+        val readUp = readPrefs(c).all
         try {
             c.contentResolver.query(
                 Telephony.Sms.CONTENT_URI,
@@ -57,7 +67,8 @@ object Sms {
                     val k = key(address)
                     val acc = map.getOrPut(k) { Acc(address, q.getString(1).orEmpty(), q.getLong(2), type != 1) }
                     acc.count++
-                    if (type == 1 && q.getInt(4) == 0) acc.unread++
+                    val seen = (readUp[k] as? Long) ?: 0L
+                    if (type == 1 && q.getInt(4) == 0 && q.getLong(2) > seen) acc.unread++
                 }
             }
         } catch (_: Exception) {

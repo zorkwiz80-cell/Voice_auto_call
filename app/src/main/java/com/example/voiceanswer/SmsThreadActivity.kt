@@ -47,6 +47,8 @@ class SmsThreadActivity : BaseActivity() {
                 if (isDestroyed) return@runOnUiThread
                 messages = m
                 fill()
+                // открыли и показали — значит прочитано (в бете); список «СМС» обновится при возврате
+                m.lastOrNull { !it.out }?.let { Sms.markRead(this, address, it.date) }
             }
         }.start()
     }
