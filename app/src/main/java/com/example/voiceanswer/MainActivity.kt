@@ -49,6 +49,7 @@ class MainActivity : BaseActivity() {
         const val REQ_RINGTONE = 14
         const val REQ_AUDIO = 15
         const val REQ_WRITE_CONTACTS = 16
+        const val REQ_SMS = 17
     }
 
     private class Row(val header: String?, val contact: Contact?)
@@ -136,6 +137,13 @@ class MainActivity : BaseActivity() {
     private var photoByNumber: Map<String, String> = emptyMap()
 
     private val logAdapter = LogAdapter()
+    private val smsAdapter = SmsAdapter()
+    private var smsMode = false
+    private var smsThreads: List<SmsThread> = emptyList()
+    private lateinit var recentsList: ListView
+    private lateinit var recentsTabs: LinearLayout
+    private lateinit var modeCalls: TextView
+    private lateinit var modeSms: TextView
     private val contactAdapter = ContactAdapter()
 
     // ------------------------------------------------------------------ жизненный цикл
@@ -237,12 +245,14 @@ class MainActivity : BaseActivity() {
                 val nm = names[Repo.numKey(e.number)]
                 if (nm != null && nm != e.name) LogEntry(e.id, e.number, nm, e.type, e.date, e.label, e.duration) else e
             }
+            val sm = Sms.threads(this, names)
             main.post {
                 if (isDestroyed) return@post
                 photoByNumber = photos
                 log = l
                 contacts = c
-                applyLog()
+                smsThreads = sm
+                refreshRecents()
                 applyContacts()
             }
         }
@@ -346,14 +356,31 @@ class MainActivity : BaseActivity() {
         page.orientation = LinearLayout.VERTICAL
         page.addView(header("Недавние", true), Ui.lp(Ui.MATCH, Ui.WRAP))
 
-        searchBox = searchField("Поиск по журналу") {
+        // Переключатель «Звонки | СМС» — два раздела в одном
+        val modes = LinearLayout(a)
+        modes.orientation = LinearLayout.HORIZONTAL
+        modes.background = Ui.rounded(Theme.card, Ui.dpf(a, 22f))
+        modes.setPadding(Ui.dp(a, 4), Ui.dp(a, 4), Ui.dp(a, 4), Ui.dp(a, 4))
+        modeCalls = Ui.text(a, "Звонки", 16f, Theme.text, true)
+        modeSms = Ui.text(a, "СМС", 16f, Theme.text, true)
+        for ((i, t) in listOf(modeCalls, modeSms).withIndex()) {
+            t.gravity = Gravity.CENTER
+            t.setPadding(Ui.dp(a, 8), Ui.dp(a, 9), Ui.dp(a, 8), Ui.dp(a, 9))
+            t.isClickable = true
+            t.setOnClickListener { setSmsMode(i == 1) }
+            modes.addView(t, Ui.lp(0, Ui.WRAP, 1f))
+        }
+        page.addView(modes, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), Ui.dp(a, 20), Ui.dp(a, 8), Ui.dp(a, 20), Ui.dp(a, 2)))
+
+        searchBox = searchField("Поиск") {
             logQuery = it
-            applyLog()
+            refreshRecents()
         }
         searchBox.visibility = View.GONE
         page.addView(searchBox, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), Ui.dp(a, 20), Ui.dp(a, 8), Ui.dp(a, 20), Ui.dp(a, 4)))
 
         val tabs = LinearLayout(a)
+        recentsTabs = tabs
         tabs.orientation = LinearLayout.HORIZONTAL
         tabAll = Ui.text(a, "Все", 18f, Theme.text, true)
         tabMissed = Ui.text(a, "Пропущенные", 18f, Theme.sub, true)
@@ -379,6 +406,7 @@ class MainActivity : BaseActivity() {
 
         val holder = FrameLayout(a)
         val list = ListView(a)
+        recentsList = list
         footer(list)
         list.divider = null
         list.dividerHeight = 0
@@ -393,13 +421,63 @@ class MainActivity : BaseActivity() {
         holder.addView(list, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
         recentsEmpty = Ui.text(a, "", 16f, Theme.sub)
         recentsEmpty.gravity = Gravity.CENTER
+        recentsEmpty.setOnClickListener {
+            if (smsMode && !Sms.canRead(this)) requestPermissions(arrayOf(Manifest.permission.READ_SMS), REQ_SMS)
+        }
         recentsEmpty.setPadding(Ui.dp(a, 32), 0, Ui.dp(a, 32), Ui.dp(a, 80))
         holder.addView(recentsEmpty, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
         page.addView(holder, Ui.lp(Ui.MATCH, 0, 1f))
+        styleMode()
         return page
     }
 
+    private fun styleMode() {
+        val a = this
+        val unread = smsThreads.sumOf { it.unread }
+        modeSms.text = if (unread > 0) "СМС · $unread" else "СМС"
+        for ((t, on) in listOf(modeCalls to !smsMode, modeSms to smsMode)) {
+            t.setTextColor(if (on) Color.WHITE else Theme.sub)
+            t.background = if (on) Ui.accentFill(Ui.dpf(a, 18f)) else ColorDrawable(Color.TRANSPARENT)
+        }
+    }
+
+    private fun setSmsMode(on: Boolean) {
+        smsMode = on
+        recentsList.adapter = if (on) smsAdapter else logAdapter
+        recentsTabs.visibility = if (on) View.GONE else View.VISIBLE
+        if (on && !Sms.canRead(this)) requestPermissions(arrayOf(Manifest.permission.READ_SMS), REQ_SMS)
+        refreshRecents()
+    }
+
+    private fun refreshRecents() {
+        if (smsMode) applySms() else applyLog()
+        if (::modeCalls.isInitialized) styleMode()
+    }
+
+    private fun applySms() {
+        val q = logQuery.trim().lowercase()
+        val list = smsThreads.filter {
+            q.isEmpty() || it.title.lowercase().contains(q) || it.snippet.lowercase().contains(q) || it.address.contains(q)
+        }
+        smsAdapter.items = list
+        smsAdapter.notifyDataSetChanged()
+        recentsEmpty.text = when {
+            !Sms.canRead(this) -> "Нет доступа к СМС.\nНажмите сюда и разрешите."
+            q.isNotEmpty() -> "Ничего не найдено"
+            else -> "СМС пока нет"
+        }
+        recentsEmpty.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    private fun openSms(t: SmsThread) {
+        val i = Intent(this, SmsThreadActivity::class.java)
+        i.putExtra(SmsThreadActivity.EXTRA_ADDRESS, t.address)
+        i.putExtra(SmsThreadActivity.EXTRA_NAME, t.name ?: "")
+        startActivity(i)
+    }
+
     private fun styleTabs() {
+        if (::modeCalls.isInitialized) styleMode()
         tabAll.setTextColor(if (!missedOnly) Theme.accent else Theme.sub)
         tabMissed.setTextColor(if (missedOnly) Theme.accent else Theme.sub)
         // Для радужной темы цвет подпишется заново на каждом кадре
@@ -678,6 +756,67 @@ class MainActivity : BaseActivity() {
             time.text = Repo.when_(e.date)
             root.setOnClickListener { placeCall(e.number) }
             info.setOnClickListener { logSheet(e) }
+        }
+    }
+
+    private inner class SmsAdapter : BaseAdapter() {
+        var items: List<SmsThread> = emptyList()
+        override fun getCount() = items.size
+        override fun getItem(position: Int): Any = items[position]
+        override fun getItemId(position: Int): Long = position.toLong()
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+            val h = (convertView?.tag as? SmsHolder) ?: SmsHolder().also { it.root.tag = it }
+            h.bind(items[position])
+            return h.root
+        }
+    }
+
+    private inner class SmsHolder {
+        val a = this@MainActivity
+        val root = LinearLayout(a)
+        val avatar = AvatarView(a, Ui.dp(a, 46), 17f)
+        val title = Ui.text(a, "", 18f, Theme.text)
+        val sub = Ui.text(a, "", 14f, Theme.sub)
+        val time = Ui.text(a, "", 13f, Theme.sub)
+        val badge = Ui.text(a, "", 12f, Color.WHITE, true)
+
+        init {
+            root.orientation = LinearLayout.HORIZONTAL
+            root.gravity = Gravity.CENTER_VERTICAL
+            root.setPadding(Ui.dp(a, 20), Ui.dp(a, 10), Ui.dp(a, 20), Ui.dp(a, 10))
+            root.background = Ui.ripple(ColorDrawable(Color.TRANSPARENT), 0f)
+            root.layoutParams = android.widget.AbsListView.LayoutParams(Ui.MATCH, Ui.WRAP)
+            root.addView(avatar, Ui.lp(Ui.dp(a, 46), Ui.dp(a, 46)))
+            val col = LinearLayout(a)
+            col.orientation = LinearLayout.VERTICAL
+            title.maxLines = 1
+            title.ellipsize = TextUtils.TruncateAt.END
+            sub.maxLines = 2
+            sub.ellipsize = TextUtils.TruncateAt.END
+            col.addView(title, Ui.lp(Ui.MATCH, Ui.WRAP))
+            col.addView(sub, Ui.lp(Ui.MATCH, Ui.WRAP))
+            root.addView(col, Ui.margins(Ui.lp(0, Ui.WRAP, 1f), Ui.dp(a, 14), 0, Ui.dp(a, 10), 0))
+            val right = LinearLayout(a)
+            right.orientation = LinearLayout.VERTICAL
+            right.gravity = Gravity.END
+            right.addView(time, Ui.lp(Ui.WRAP, Ui.WRAP))
+            badge.gravity = Gravity.CENTER
+            badge.setPadding(Ui.dp(a, 7), Ui.dp(a, 1), Ui.dp(a, 7), Ui.dp(a, 1))
+            right.addView(badge, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, Ui.dp(a, 6), 0, 0))
+            root.addView(right, Ui.lp(Ui.WRAP, Ui.WRAP))
+        }
+
+        fun bind(t: SmsThread) {
+            avatar.bind(t.name ?: t.title, photoByNumber[Repo.numKey(t.address)])
+            title.text = t.title
+            title.setTextColor(Theme.text)
+            sub.text = (if (t.lastOut) "Вы: " else "") + t.snippet.replace('\n', ' ')
+            sub.setTextColor(if (t.unread > 0) Theme.text else Theme.sub)
+            time.text = Repo.when_(t.date)
+            badge.visibility = if (t.unread > 0) View.VISIBLE else View.GONE
+            badge.text = t.unread.toString()
+            badge.background = Ui.accentFill(Ui.dpf(a, 11f))
+            root.setOnClickListener { openSms(t) }
         }
     }
 

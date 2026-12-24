@@ -13,6 +13,17 @@ android {
         targetSdk = 34
         versionCode = 58
         versionName = "1.14"
+        manifestPlaceholders["appLabel"] = "Голосовой телефон"
+        resValue("bool", "is_beta", "false")
+        // Бета-сборка (gradle -Pbeta=true): отдельное приложение рядом с обычным, без автообновления
+        if (project.hasProperty("beta")) {
+            applicationIdSuffix = ".beta"
+            versionNameSuffix = "-beta"
+            versionName = "1.15"
+            versionCode = 59
+            manifestPlaceholders["appLabel"] = "Голосовой телефон β"
+            resValue("bool", "is_beta", "true")
+        }
     }
 
     signingConfigs {

@@ -81,6 +81,7 @@ object Updater {
 
     /** Раз в несколько часов при запуске: если вышла новая версия — показывает предложение. */
     fun autoCheck(ctx: Context, onFound: (Info) -> Unit) {
+        if (ctx.resources.getBoolean(R.bool.is_beta)) return // бета не обновляется сама
         if (!Prefs.updateCheck(ctx)) return
         if (System.currentTimeMillis() - Prefs.lastUpdateCheck(ctx) < 6 * 3600 * 1000L) return
         check(ctx) { info, _ -> if (info != null) onFound(info) }

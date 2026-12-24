@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, sms-beta]
   workflow_dispatch:
 
 permissions:
@@ -27,19 +27,27 @@ jobs:
         with:
           gradle-version: 8.7
 
+      # Ветка main — официальная сборка; любая другая ветка — бета: отдельное приложение (.beta), отдельный релиз
       - name: Build signed release APK
-        run: gradle assembleRelease
+        run: |
+          if [ "${{ github.ref_name }}" = "main" ]; then gradle assembleRelease; else gradle assembleRelease -Pbeta=true; fi
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk VoiceAnswer.apk
+        run: |
+          if [ "${{ github.ref_name }}" = "main" ]; then
+            cp app/build/outputs/apk/release/app-release.apk VoiceAnswer.apk
+          else
+            cp app/build/outputs/apk/release/app-release.apk VoiceAnswer-beta.apk
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
-          name: VoiceAnswer-apk
-          path: VoiceAnswer.apk
+          name: VoiceAnswer-apk-${{ github.ref_name }}
+          path: VoiceAnswer*.apk
 
       # Публикуем APK на странице Releases — оттуда его удобно скачать прямо с телефона
       - name: Publish release
+        if: github.ref_name == 'main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
@@ -47,3 +55,15 @@ jobs:
           body: "Автоматическая сборка из ветки main. Скачайте VoiceAnswer.apk и установите."
           files: VoiceAnswer.apk
           make_latest: true
+
+      # Бета-версия: отдельный релиз «beta» (предварительный), официальный «latest» не трогаем
+      - name: Publish beta release
+        if: github.ref_name != 'main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: beta
+          name: VoiceAnswer БЕТА (СМС + звонки)
+          body: "Пробная сборка из ветки ${{ github.ref_name }}. Ставится отдельным приложением «Голосовой телефон β» рядом с обычным — ничего не заменяет. Удалите бету, чтобы вернуться к обычной версии."
+          files: VoiceAnswer-beta.apk
+          prerelease: true
+          make_latest: false
