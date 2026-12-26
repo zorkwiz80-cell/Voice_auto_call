@@ -21,7 +21,7 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = file("release.jks")
+            storeFile = file("../release.jks")
             storePassword = "voiceanswer"
             keyAlias = "voiceanswer"
             keyPassword = "voiceanswer"
