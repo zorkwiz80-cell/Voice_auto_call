@@ -165,7 +165,7 @@ class SettingsActivity : BaseActivity() {
         buildLook(col)
         buildHelp(col)
 
-        val about = Ui.text(a, "Эхо 1.14\n© 2026 Liga_Z · Лицензия MIT", 13f, Theme.sub)
+        val about = Ui.text(a, "Эхо ${BuildConfig.VERSION_NAME}\n© 2026 Liga_Z · Лицензия MIT", 13f, Theme.sub)
         about.gravity = Gravity.CENTER
         col.addView(about, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, Ui.dp(a, 20), 0, 0))
 
@@ -654,7 +654,7 @@ class SettingsActivity : BaseActivity() {
         }
 
         step(1, "Сделайте приложение основным телефоном",
-            "Без этого оно не сможет показывать экран звонка и отвечать. В окне выберите «Голосовой ответ» → «Установить по умолчанию».",
+            "Без этого оно не сможет показывать экран звонка и отвечать. В окне выберите «Эхо» → «Установить по умолчанию».",
             "Приложения по умолчанию") { Perms.open(a, Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
 
         step(2, "Выдайте разрешения",
@@ -662,7 +662,7 @@ class SettingsActivity : BaseActivity() {
             "Открыть разрешения приложения") { Perms.appDetails(a) }
 
         step(3, "Разрешите работу без ограничений",
-            "Батарея → «Без ограничений». На TECNO/Infinix/Itel: Диспетчер телефона → Автозапуск → включить для «Голосовой ответ». Тогда система не будет убивать приложение.",
+            "Батарея → «Без ограничений». На TECNO/Infinix/Itel: Диспетчер телефона → Автозапуск → включить для «Эхо». Тогда система не будет убивать приложение.",
             "Настройки батареи") { Perms.open(a, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
 
         if (Build.VERSION.SDK_INT >= 34) {

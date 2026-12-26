@@ -7,12 +7,16 @@ android {
     namespace = "com.example.voiceanswer"
     compileSdk = 34
 
+    buildFeatures {
+        buildConfig = true
+    }
+
     defaultConfig {
         applicationId = "com.example.voicephone"
         minSdk = 26
         targetSdk = 34
         versionCode = 58
-        versionName = "1.14"
+        versionName = "2.0"
     }
 
     signingConfigs {

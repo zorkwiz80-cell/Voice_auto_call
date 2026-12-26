@@ -89,7 +89,7 @@ class MainActivity : BaseActivity() {
                 }
                 !Perms.isDefaultDialer(a) -> {
                     box.visibility = View.VISIBLE
-                    title.text = "Сделайте «Голосовой ответ» основным телефоном"
+                    title.text = "Сделайте «Эхо» основным телефоном"
                     body.text = "Тогда этот экран звонка и голосовое управление заработают при каждом вызове."
                     button.text = "Сделать основным"
                     button.setOnClickListener { Perms.requestDefaultDialer(a, REQ_ROLE) }
