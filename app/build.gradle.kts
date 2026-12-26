@@ -21,8 +21,6 @@ android {
 
     signingConfigs {
         create("release") {
-            // Постоянный ключ подписи: одинаков при каждой сборке, поэтому обновления
-            // ставятся поверх, а Android/Play Protect не видят каждый раз «нового автора».
             storeFile = file("release.jks")
             storePassword = "voiceanswer"
             keyAlias = "voiceanswer"
@@ -31,6 +29,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("release")
+        }
         release {
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("release")
