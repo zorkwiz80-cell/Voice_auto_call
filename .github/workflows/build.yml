@@ -38,12 +38,18 @@ jobs:
           name: VoiceAnswer-apk
           path: VoiceAnswer.apk
 
+      - name: Get Version Name
+        id: get_version
+        run: |
+          VERSION=$(grep 'versionName =' app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
+          echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
+
       # Публикуем APK на странице Releases — оттуда его удобно скачать прямо с телефона
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest
-          name: VoiceAnswer (последняя сборка)
+          tag_name: v${{ steps.get_version.outputs.VERSION }}
+          name: VoiceAnswer (v${{ steps.get_version.outputs.VERSION }})
           body: "Автоматическая сборка из ветки main. Скачайте VoiceAnswer.apk и установите."
           files: VoiceAnswer.apk
           make_latest: true
