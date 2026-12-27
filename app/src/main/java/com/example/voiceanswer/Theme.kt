@@ -2,6 +2,8 @@ package com.example.voiceanswer
 
 import android.content.Context
 import android.graphics.Color
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.ColorDrawable
 
 /** Цвета всего телефона: акцент (синий, красный, радужный…) и фон (чёрный, тёмный, светлый). */
 object Theme {
@@ -90,17 +92,24 @@ object Theme {
             card2 = withAlpha(card2, a)
             panel = withAlpha(bg, a)
         }
+
+        if (bgTheme == "LiquidGlass") {
+            bg = Color.TRANSPARENT
+            card = 0x2EFFFFFF.toInt()
+            card2 = 0x2EFFFFFF.toInt()
+            panel = Color.TRANSPARENT
+        }
     }
 
     private fun withAlpha(color: Int, a: Int): Int = Color.argb(a, Color.red(color), Color.green(color), Color.blue(color))
 
     /** Фон окна: рисунок темы или обычный цвет. */
-    fun windowDrawable(c: Context): android.graphics.drawable.Drawable {
+    fun windowDrawable(c: Context): Drawable {
         if (themed) {
             val d = Backgrounds.drawable(c, bgTheme)
             if (d != null) return d
         }
-        return android.graphics.drawable.ColorDrawable(bg)
+        return ColorDrawable(bg)
     }
 
     fun signature(): String = "$accentId/$hue/$bgMode/$bgTheme/$transparency/$customVer"
