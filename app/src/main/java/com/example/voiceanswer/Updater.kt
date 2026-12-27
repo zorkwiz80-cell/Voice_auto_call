@@ -1,16 +1,15 @@
 package com.example.voiceanswer
 
-import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings
 import android.widget.Toast
+import androidx.core.content.FileProvider
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -22,8 +21,7 @@ import java.net.URL
 object Updater {
     private const val REPO = "zorkwiz80-cell/Voice_auto_call"
     private const val GRADLE_URL = "https://raw.githubusercontent.com/$REPO/main/app/build.gradle.kts"
-    private const val APK_URL = "https://github.com/$REPO/releases/download/latest/VoiceAnswer.apk"
-    const val ACTION_RESULT = "com.example.voicephone.UPDATE_RESULT"
+    private const val API_URL = "https://api.github.com/repos/$REPO/releases/latest"
 
     class Info(val code: Int, val name: String)
 
@@ -90,54 +88,64 @@ object Updater {
     fun downloadAndInstall(ctx: Context, status: ((String) -> Unit)? = null) {
         val app = ctx.applicationContext
         if (busy) return
-        if (!canInstall(app)) {
-            Toast.makeText(app, "Разрешите приложению устанавливать обновления и вернитесь назад", Toast.LENGTH_LONG).show()
-            try {
-                val i = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + app.packageName))
-                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                app.startActivity(i)
-            } catch (_: Exception) {
-            }
-            return
-        }
         busy = true
-        status?.invoke("Скачиваю…")
+        status?.invoke("Обновляю…")
         Thread {
             var file: File? = null
             var err: String? = null
             try {
-                val f = File(app.cacheDir, "update.apk")
-                val c = URL(APK_URL).openConnection() as HttpURLConnection
-                c.connectTimeout = 15000
-                c.readTimeout = 30000
-                c.instanceFollowRedirects = true
-                if (c.responseCode != 200) {
-                    err = "Не удалось скачать (код ${c.responseCode})"
+                // Получаем URL APK из GitHub API (тег релиза)
+                val api = URL(API_URL).openConnection() as HttpURLConnection
+                api.connectTimeout = 10000
+                api.readTimeout = 15000
+                api.instanceFollowRedirects = true
+                if (api.responseCode != 200) {
+                    err = "Не удалось получить информацию о релизе"
                 } else {
-                    val total = c.contentLengthLong
-                    var read = 0L
-                    var lastPct = -1
-                    c.inputStream.use { ins ->
-                        f.outputStream().use { out ->
-                            val buf = ByteArray(64 * 1024)
-                            while (true) {
-                                val n = ins.read(buf)
-                                if (n < 0) break
-                                out.write(buf, 0, n)
-                                read += n
-                                if (total > 0) {
-                                    val pct = (read * 100 / total).toInt()
-                                    if (pct != lastPct && pct % 5 == 0) {
-                                        lastPct = pct
-                                        main.post { status?.invoke("Скачиваю… $pct%") }
+                    val json = api.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8)
+                    api.disconnect()
+                    // Ищем browser_download_url в assets
+                    val urlMatch = Regex("\"browser_download_url\":\"([^\"]+VoiceAnswer\.apk)\"").find(json)
+                    val apkUrl = urlMatch?.groupValues?.get(1)
+                    if (apkUrl.isNullOrEmpty()) {
+                        err = "Не найден APK в релизе"
+                    } else {
+                        // Скачиваем APK
+                        status?.invoke("Скачиваю…")
+                        val f = File(app.cacheDir, "update.apk")
+                        val c = URL(apkUrl).openConnection() as HttpURLConnection
+                        c.connectTimeout = 15000
+                        c.readTimeout = 30000
+                        c.instanceFollowRedirects = true
+                        if (c.responseCode != 200) {
+                            err = "Не удалось скачать (код ${c.responseCode})"
+                        } else {
+                            val total = c.contentLengthLong
+                            var read = 0L
+                            var lastPct = -1
+                            c.inputStream.use { ins ->
+                                f.outputStream().use { out ->
+                                    val buf = ByteArray(64 * 1024)
+                                    while (true) {
+                                        val n = ins.read(buf)
+                                        if (n < 0) break
+                                        out.write(buf, 0, n)
+                                        read += n
+                                        if (total > 0) {
+                                            val pct = (read * 100 / total).toInt()
+                                            if (pct != lastPct && pct % 5 == 0) {
+                                                lastPct = pct
+                                                main.post { status?.invoke("Скачиваю… $pct%") }
+                                            }
+                                        }
                                     }
                                 }
                             }
+                            c.disconnect()
+                            if (f.length() < 100_000) err = "Файл обновления повреждён" else file = f
                         }
                     }
-                    if (f.length() < 100_000) err = "Файл обновления повреждён" else file = f
                 }
-                c.disconnect()
             } catch (e: Exception) {
                 err = "Ошибка загрузки: " + (e.message ?: "")
             }
@@ -154,56 +162,18 @@ object Updater {
         }.start()
     }
 
-    fun canInstall(ctx: Context): Boolean =
-        Build.VERSION.SDK_INT < 26 || ctx.packageManager.canRequestPackageInstalls()
-
     private fun install(app: Context, file: File) {
         try {
-            val pi = app.packageManager.packageInstaller
-            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-            if (Build.VERSION.SDK_INT >= 31) {
-                // при повторных обновлениях система может не спрашивать подтверждение
-                params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            val uri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", file)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            val id = pi.createSession(params)
-            pi.openSession(id).use { s ->
-                file.inputStream().use { ins ->
-                    s.openWrite("update.apk", 0, file.length()).use { out ->
-                        ins.copyTo(out)
-                        s.fsync(out)
-                    }
-                }
-                val i = Intent(app, UpdateReceiver::class.java).setAction(ACTION_RESULT)
-                val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
-                val pend = PendingIntent.getBroadcast(app, id, i, flags)
-                s.commit(pend.intentSender)
-            }
+            app.startActivity(intent)
         } catch (e: Exception) {
-            Toast.makeText(app, "Не удалось установить: " + (e.message ?: ""), Toast.LENGTH_LONG).show()
-        }
-    }
-}
-
-/** Получает ответ системного установщика: показывает окно подтверждения или причину ошибки. */
-class UpdateReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1)) {
-            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                @Suppress("DEPRECATION")
-                val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
-                if (confirm != null) {
-                    confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    try {
-                        context.startActivity(confirm)
-                    } catch (_: Exception) {
-                    }
-                }
-            }
-            PackageInstaller.STATUS_SUCCESS -> {
-            }
-            else -> {
-                val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "ошибка"
-                Toast.makeText(context, "Обновление не установлено: $msg", Toast.LENGTH_LONG).show()
+            main.post {
+                Toast.makeText(app, "Не удалось запустить установку: " + (e.message ?: ""), Toast.LENGTH_LONG).show()
             }
         }
     }

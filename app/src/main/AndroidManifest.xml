@@ -118,12 +118,18 @@
         </service>
 
         <receiver
-            android:name=".UpdateReceiver"
-            android:exported="false" />
-
-        <receiver
             android:name=".CallActionReceiver"
             android:exported="false" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="com.example.voiceanswer.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
     </application>
 </manifest>
