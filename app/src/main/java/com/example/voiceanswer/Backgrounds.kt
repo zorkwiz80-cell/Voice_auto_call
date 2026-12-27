@@ -8,6 +8,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
+import android.graphics.RadialGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
@@ -39,7 +40,8 @@ object Backgrounds {
         Opt("spring", "Весенняя"),
         Opt("autumn", "Осенняя"),
         Opt("ligaz", "Liga_Z"),
-        Opt("custom", "Своя картинка")
+        Opt("custom", "Своя картинка"),
+        Opt("LiquidGlass", "Liquid Glass")
     )
 
     private fun customFile(c: Context) = File(c.applicationContext.filesDir, "custom_bg.jpg")
@@ -103,6 +105,7 @@ object Backgrounds {
 
     /** Готовая картина сезона (зима, лето, весна, осень); null — тогда фон рисуется кодом. */
     private fun seasonArt(c: Context, id: String): Bitmap? {
+        if (id == "LiquidGlass") return null
         if (artKind == id && artBmp != null) return artBmp
         val res = when (id) {
             "ligaz" -> R.drawable.bg_ligaz
@@ -131,6 +134,7 @@ object Backgrounds {
         "winter", "summer", "spring", "autumn" -> SeasonDrawable(id, null, seasonArt(c, id))
         "ligaz" -> SeasonDrawable(id, null, seasonArt(c, id), ligazGlow(c))
         "custom" -> loadCustom(c)?.let { CustomDrawable(it) }
+        "LiquidGlass" -> SeasonDrawable("LiquidGlass", null, null)
         else -> null
     }
 
@@ -285,6 +289,7 @@ class SeasonDrawable(private val kind: String, private val topBand: Bitmap? = nu
                 fir(canvas, w * 0.94f, h * 1.0f, w * 0.34f, h * 0.25f, 2)
             }
             "ligaz" -> sky(canvas, w, h, intArrayOf(0xFF161820.toInt(), 0xFF050508.toInt()), floatArrayOf(0f, 1f))
+            "LiquidGlass" -> { }
             "winter" -> winterScene(canvas, w, h)
             "summer" -> summerScene(canvas, w, h)
             "spring" -> springScene(canvas, w, h)
@@ -635,6 +640,7 @@ class SeasonDrawable(private val kind: String, private val topBand: Bitmap? = nu
                 butterflies(canvas, w, h, t, if (hasArt) 0.68f else 0.52f)
                 falling(canvas, w, h, t, 46, 7, intArrayOf(0xFFFFFFFF.toInt(), 0xFFFFC1D9.toInt(), 0xFFFF8FB8.toInt()), 0.012f, 0.045f, 0.09f, 0.03f, 90f, false)
             }
+            "LiquidGlass" -> glassScene(canvas, w, h, t)
             else -> {
                 if (hasArt) fog(canvas, w, h, t)
                 falling(canvas, w, h, t, 34, 9, intArrayOf(0xFFFF7A1A.toInt(), 0xFFD7263D.toInt(), 0xFFFFC53D.toInt(), 0xFF8B4513.toInt()), 0.024f, 0.05f, 0.10f, 0.05f, 120f, true)
@@ -725,6 +731,25 @@ class SeasonDrawable(private val kind: String, private val topBand: Bitmap? = nu
             paint.color = Color.argb(a, 255, 255, 255)
             canvas.drawCircle(x, y, r, paint)
         }
+    }
+
+    private fun glassScene(canvas: Canvas, w: Float, h: Float, t: Float) {
+        // тёмная база
+        paint.style = Paint.Style.FILL
+        paint.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(0xFF1A1A2E.toInt(), 0xFF0F0F1A.toInt()), floatArrayOf(0f, 1f), Shader.TileMode.MIRROR)
+        canvas.drawRect(0f, 0f, w, h, paint)
+        paint.shader = null
+        // мягкие блики на стекле
+        val pulse = 0.5f + 0.5f * sin(t * 0.8f)
+        val p1 = Paint(Paint.ANTI_ALIAS_FLAG)
+        p1.shader = RadialGradient(w * 0.3f, h * 0.25f, w * 0.35f, intArrayOf(0x33FFFFFF.toInt(), 0x00FFFFFF.toInt()), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawCircle(w * 0.3f, h * 0.25f, w * 0.35f, p1)
+        val p2 = Paint(Paint.ANTI_ALIAS_FLAG)
+        p2.shader = RadialGradient(w * 0.7f, h * 0.6f, w * 0.3f, intArrayOf((0x228888FF).toInt(), 0x000000FF.toInt()), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawCircle(w * 0.7f, h * 0.6f, w * 0.3f, p2)
+        val p3 = Paint(Paint.ANTI_ALIAS_FLAG)
+        p3.shader = RadialGradient(w * 0.5f, h * 0.85f, w * 0.25f, intArrayOf((0x1AFFFFFF).toInt(), 0x00FFFFFF.toInt()), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawCircle(w * 0.5f, h * 0.85f, w * 0.25f, p3)
     }
 
     private fun twinkle(canvas: Canvas, w: Float, h: Float, t: Float) {

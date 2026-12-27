@@ -54,6 +54,9 @@ abstract class BaseActivity : Activity() {
 
     /** Фон окна и цвет системных панелей по текущей теме. */
     protected fun applyWindowTheme() {
+        if (Theme.bgTheme == "LiquidGlass") {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+        }
         window.setBackgroundDrawable(Theme.windowDrawable(this))
         val bar = if (Theme.themed) Color.TRANSPARENT else Theme.bg
         applyBars(bar, bar)

@@ -97,7 +97,7 @@ object Theme {
             bg = Color.TRANSPARENT
             card = 0x2EFFFFFF.toInt()
             card2 = 0x2EFFFFFF.toInt()
-            panel = Color.TRANSPARENT
+            panel = 0x2EFFFFFF.toInt()
         }
     }
 
@@ -105,6 +105,9 @@ object Theme {
 
     /** Фон окна: рисунок темы или обычный цвет. */
     fun windowDrawable(c: Context): Drawable {
+        if (bgTheme == "LiquidGlass") {
+            return ColorDrawable(Color.TRANSPARENT)
+        }
         if (themed) {
             val d = Backgrounds.drawable(c, bgTheme)
             if (d != null) return d

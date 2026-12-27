@@ -152,7 +152,7 @@ object Prefs {
     /** Фоновая тема: none, newyear, winter, summer, spring, autumn, custom. */
     fun bgTheme(c: Context): String {
         val id = p(c).getString("bg_theme", "none") ?: "none"
-        return if (id in setOf("newyear", "winter", "summer", "spring", "autumn", "ligaz", "custom")) id else "none"
+        return if (id in setOf("newyear", "winter", "summer", "spring", "autumn", "ligaz", "custom", "LiquidGlass")) id else "none"
     }
     fun setBgTheme(c: Context, id: String) = p(c).edit().putString("bg_theme", id).apply()
 
