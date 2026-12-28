@@ -19,7 +19,6 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      # Android SDK уже есть на сборочной машине GitHub; только принимаем лицензии
       - name: Accept Android licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
@@ -41,15 +40,16 @@ jobs:
       - name: Get Version Name
         id: get_version
         run: |
-          VERSION=$(grep 'versionName =' app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
+          VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts | head -1)
           echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
 
-      # Публикуем APK на странице Releases — оттуда его удобно скачать прямо с телефона
       - name: Publish release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ steps.get_version.outputs.VERSION }}
-          name: VoiceAnswer (v${{ steps.get_version.outputs.VERSION }})
-          body: "Автоматическая сборка из ветки main. Скачайте VoiceAnswer.apk и установите."
-          files: VoiceAnswer.apk
-          make_latest: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.get_version.outputs.VERSION }}
+        run: |
+          gh release delete "v$VERSION" --yes --cleanup-tag || true
+          gh release create "v$VERSION" VoiceAnswer.apk \
+            --title "VoiceAnswer (v$VERSION)" \
+            --notes "Автоматическая сборка из ветки main. Скачайте VoiceAnswer.apk и установите." \
+            --latest
