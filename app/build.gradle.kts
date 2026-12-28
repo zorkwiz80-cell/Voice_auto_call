@@ -15,7 +15,7 @@ android {
         applicationId = "com.example.voicephone"
         minSdk = 26
         targetSdk = 34
-        versionCode = 60
+        versionCode = 100
         versionName = "2.1"
     }
 
