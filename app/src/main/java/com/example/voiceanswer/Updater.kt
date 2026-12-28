@@ -105,7 +105,7 @@ object Updater {
                     val json = api.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8)
                     api.disconnect()
                     // Ищем browser_download_url в assets
-                    val urlMatch = Regex("\"browser_download_url\":\"([^\"]+VoiceAnswer\.apk)\"").find(json)
+                    val urlMatch = Regex("\"browser_download_url\":\"([^\"]+VoiceAnswer\\.apk)\"").find(json)
                     val apkUrl = urlMatch?.groupValues?.get(1)
                     if (apkUrl.isNullOrEmpty()) {
                         err = "Не найден APK в релизе"
